@@ -1,0 +1,301 @@
+{#
+/**
+ * @file
+ * Corporate housing long-stay questionnaire (route: sr.long_stay_questionnaire).
+ *
+ * Multi-step form; sr_long_stay_questionnaire.js handles steps, validation,
+ * draft saving and the submission to QuestionnaireController::submit().
+ */
+#}
+<div class="lsq" data-save-url="{{ save_url }}">
+<div class="lsq-topbar">
+  <div class="lsq-topbar-inner">
+    <div class="brand">
+      <span class="brand-tag">LONG STAY - QUESTIONNAIRE</span>
+    </div>
+    <div class="steps-track" id="stepsTrack"></div>
+    <div class="step-caption">
+      <span id="stepCaptionLeft">Basic Details</span>
+      <span id="stepCaptionRight">Step 1 of 6</span>
+    </div>
+  </div>
+</div>
+
+<div class="page" id="formPage">
+  <form id="reqForm">
+
+    <!-- STEP 1 -->
+    <div class="step active" data-step="1">
+      <p class="intro-note">We're here to help you find the right long-stay accommodation, quickly and without the back-and-forth. The more detail you can share below, the better we can match you to options that actually fit — starred fields are required, everything else just helps us narrow things down faster.</p>
+      <div class="step-header"><h2 class="step-title">Basic Details</h2></div>
+
+      <div class="q" data-required="true">
+        <h3 class="q-title">Company Name<span class="req">*</span></h3>
+        <input type="text" name="company_name" placeholder="Enter company name" required>
+        <p class="error-text">Please enter your company name.</p>
+      </div>
+
+      <div class="q" data-required="true">
+        <h3 class="q-title">Name of Enquirer<span class="req">*</span></h3>
+        <input type="text" name="enquirer_name" placeholder="Enter your name" required>
+        <p class="error-text">Please enter your name.</p>
+      </div>
+
+      <div class="q" data-required="true">
+        <h3 class="q-title">Email Address<span class="req">*</span></h3>
+        <input type="email" name="enquirer_email" placeholder="Enter email address" autocomplete="email" required>
+        <p class="error-text">Please enter your email address.</p>
+      </div>
+
+      <div class="q" data-required="true">
+        <h3 class="q-title">Phone Number<span class="req">*</span></h3>
+        <input type="tel" name="enquirer_phone" placeholder="Enter phone number" inputmode="tel" autocomplete="tel" maxlength="20" required>
+        <p class="error-text">Please enter your phone number.</p>
+      </div>
+
+      <div class="nav-row">
+        <button type="button" class="btn-next" data-next>Continue &#8594;</button>
+      </div>
+    </div>
+
+    <!-- STEP 2 -->
+    <div class="step" data-step="2">
+      <div class="step-header"><h2 class="step-title">Location Details</h2></div>
+
+      <div class="q" data-required="true">
+        <h3 class="q-title">Location<span class="req">*</span></h3>
+        <p class="q-help">Please provide the complete address.</p>
+        <input type="text" name="preferred_location_address" placeholder="e.g. Building name, street, landmark or office address" required>
+        <p class="error-text">Please mention your preferred location.</p>
+      </div>
+
+      <div class="q" data-required="true">
+        <h3 class="q-title">Area, City & Country<span class="req">*</span></h3>
+        <p class="q-help">Specify the preferred area, city and country.</p>
+        <input type="text" name="area_city_country" placeholder="e.g. Lower Parel, Mumbai, India" required>
+        <p class="error-text">Please enter the area, city and country.</p>
+      </div>
+
+      <div class="q" data-validate="true">
+        <h3 class="q-title">Google Maps Link <span class="q-optional">(Optional)</span></h3>
+        <p class="q-help">If available, share the Google Maps link for your preferred location.</p>
+        <input type="url" name="area_city_google_maps_url" placeholder="Paste Google Maps URL here">
+        <p class="error-text">Please paste a valid Google Maps URL.</p>
+      </div>
+
+      <div class="q" data-required="true">
+        <h3 class="q-title">Maximum Acceptable Distance from Preferred Location (in Kilometers)<span class="req">*</span></h3>
+        <input type="number" name="max_distance" placeholder="Enter maximum distance in kilometers" min="0" max="1000" step="any" inputmode="decimal" required>
+        <p class="error-text">Please enter a maximum distance in kilometers.</p>
+      </div>
+
+      <div class="nav-row">
+        <button type="button" class="btn-back" data-back>&#8592; Back</button>
+        <button type="button" class="btn-next" data-next>Continue &#8594;</button>
+      </div>
+    </div>
+
+    <!-- STEP 3 -->
+    <div class="step" data-step="3">
+      <div class="step-header"><h2 class="step-title">Stay Requirements</h2></div>
+
+      <div class="q" data-required="true">
+        <h3 class="q-title">Move In Date<span class="req">*</span></h3>
+        <input type="date" name="move_in_date" id="moveInDate" required>
+        <p class="error-text">Please select a move-in date.</p>
+      </div>
+
+      <div class="q">
+        <h3 class="q-title">Number of Pax (Guests)</h3>
+        <input type="text" name="num_guests" placeholder="Enter number of guests">
+      </div>
+
+      <div class="q" data-required="true">
+        <h3 class="q-title">Duration of the Stay<span class="req">*</span></h3>
+        <div class="options">
+          <div class="option"><input type="radio" name="duration" value="6 Months" id="d2" required><label class="opt-label" for="d2">6 Months</label></div>
+          <div class="option"><input type="radio" name="duration" value="12 Months" id="d3"><label class="opt-label" for="d3">12 Months</label></div>
+          <div class="option"><input type="radio" name="duration" value="Longer than a Year" id="d4"><label class="opt-label" for="d4">Longer than a Year</label></div>
+        </div>
+        <p class="error-text">Please select the duration of stay.</p>
+      </div>
+
+      <div class="q" data-required="true">
+        <h3 class="q-title">Type of Accommodation Preferred<span class="req">*</span></h3>
+        <div class="options">
+          <div class="option">
+            <input type="radio" name="accommodation_type" value="Dedicated Apartment" id="a1" required>
+            <span><label class="opt-label" for="a1">Dedicated Apartment</label><span class="opt-desc">Entire apartment exclusively for your use.</span></span>
+          </div>
+          <div class="option">
+            <input type="radio" name="accommodation_type" value="Shared Apartment" id="a2">
+            <span><label class="opt-label" for="a2">Shared Apartment</label><span class="opt-desc">Private bedroom and bathroom, with shared access to the living room and kitchen.</span></span>
+          </div>
+        </div>
+        <p class="error-text">Please select a type of accommodation.</p>
+      </div>
+
+      <div class="q">
+        <h3 class="q-title">Occupancy Type</h3>
+        <div class="options">
+          <div class="option"><input type="radio" name="occupancy_type" value="Single Occupancy per room" id="o1"><label class="opt-label" for="o1">Single Occupancy per room</label></div>
+          <div class="option"><input type="radio" name="occupancy_type" value="Double Occupancy per room" id="o2"><label class="opt-label" for="o2">Double Occupancy per room</label></div>
+          <div class="option"><input type="radio" name="occupancy_type" value="Floating Occupancy (Shared room with varying roommates over time)" id="o3"><label class="opt-label" for="o3">Floating Occupancy (Shared room with varying roommates over time)</label></div>
+        </div>
+      </div>
+
+      <div class="nav-row">
+        <button type="button" class="btn-back" data-back>&#8592; Back</button>
+        <button type="button" class="btn-next" data-next>Continue &#8594;</button>
+      </div>
+    </div>
+
+    <!-- STEP 4 -->
+    <div class="step" data-step="4">
+      <div class="step-header"><h2 class="step-title">Property Preference</h2></div>
+
+      <div class="q" data-required="true">
+        <h3 class="q-title">Preferred Property Type<span class="req">*</span></h3>
+        <p class="q-help">Select the type of accommodation that best suits your requirements.</p>
+        <div class="options">
+          <div class="option">
+            <input type="radio" name="property_type" value="Serviced Apartment (Limited Service)" id="p1" required>
+            <span><label class="opt-label" for="p1">Serviced Apartment</label><span class="opt-desc">Furnished apartments with essential housekeeping and basic guest services.</span></span>
+          </div>
+          <div class="option">
+            <input type="radio" name="property_type" value="Aparthotels (Full Service)" id="p2">
+            <span><label class="opt-label" for="p2">Aparthotel</label><span class="opt-desc">Apartment-style living with hotel services such as reception and regular housekeeping.</span></span>
+          </div>
+          <div class="option">
+            <input type="radio" name="property_type" value="Villa (Standalone-Full Service)" id="p3">
+            <span><label class="opt-label" for="p3">Villa</label><span class="opt-desc">An independent property offering privacy, with full-service support.</span></span>
+          </div>
+          <div class="option">
+            <input type="radio" name="property_type" value="Open to Recommendations" id="p4">
+            <span><label class="opt-label" for="p4">Open to Recommendations</label><span class="opt-desc">We can recommend the most suitable property type based on your requirements.</span></span>
+          </div>
+        </div>
+        <p class="error-text">Please select a preferred property type.</p>
+      </div>
+
+      <div class="q" data-required="true">
+        <h3 class="q-title">Apartment Configuration<span class="req">*</span></h3>
+        <div class="options">
+          <div class="option"><input type="radio" name="apartment_config" value="Studio" id="c1" required><label class="opt-label" for="c1">Studio</label></div>
+          <div class="option"><input type="radio" name="apartment_config" value="1-Bedroom Apartment" id="c2"><label class="opt-label" for="c2">1-Bedroom Apartment</label></div>
+          <div class="option"><input type="radio" name="apartment_config" value="2-Bedroom Apartment" id="c3"><label class="opt-label" for="c3">2-Bedroom Apartment</label></div>
+          <div class="option"><input type="radio" name="apartment_config" value="3-Bedroom Apartment" id="c4"><label class="opt-label" for="c4">3-Bedroom Apartment</label></div>
+          <div class="option"><input type="radio" name="apartment_config" value="4 & Above Bedroom Apartment" id="c5"><label class="opt-label" for="c5">4 & Above Bedroom Apartment</label></div>
+        </div>
+        <p class="error-text">Please select an apartment configuration.</p>
+      </div>
+
+      <div class="q">
+        <h3 class="q-title">Specific Property Preferences <span class="q-optional">(Optional)</span></h3>
+        <p class="q-help">Let us know about any specific facilities or services you need.</p>
+        <textarea name="specific_property_preferences" placeholder="e.g. Private kitchen, swimming pool, gym, daily housekeeping, reception, parking, etc."></textarea>
+      </div>
+
+      <div class="nav-row">
+        <button type="button" class="btn-back" data-back>&#8592; Back</button>
+        <button type="button" class="btn-next" data-next>Continue &#8594;</button>
+      </div>
+    </div>
+
+    <!-- STEP 5 -->
+    <div class="step" data-step="5">
+      <div class="step-header"><h2 class="step-title">Budget</h2></div>
+
+      <div class="q" data-required="true">
+        <h3 class="q-title">Budget Per Month<span class="req">*</span></h3>
+        <p class="q-help">Select a currency and enter your monthly budget or range. Example: 2000 to 2500 USD per month.</p>
+        <div class="field-row">
+          <select name="budget_currency" id="budgetCurrency" data-label="Budget Currency" required>
+            <option value="">Select currency</option>
+            {% for currency in ['INR', 'USD', 'AED', 'SAR', 'GBP', 'EUR', 'AUD', 'CAD', 'SGD', 'JPY', 'Others'] %}
+              <option value="{{ currency }}">{{ currency }}</option>
+            {% endfor %}
+          </select>
+          <input type="text" name="budget_currency_other" id="budgetCurrencyOther" data-label="Other Currency" placeholder="Please specify currency" hidden>
+        </div>
+        <div class="field-stack">
+          <input type="text" name="budget_monthly" data-label="Budget Per Month" placeholder="Enter monthly budget (e.g. 2000 to 2500)" required>
+        </div>
+        <p class="error-text">Please select a currency and enter your monthly budget.</p>
+      </div>
+
+      <div class="q">
+        <h3 class="q-title">Other Notes</h3>
+        <p class="q-help">Share any additional budget details or notes.</p>
+        <textarea name="budget_notes" placeholder="Enter any other notes"></textarea>
+      </div>
+
+      <div class="nav-row">
+        <button type="button" class="btn-back" data-back>&#8592; Back</button>
+        <button type="button" class="btn-next" data-next>Continue &#8594;</button>
+      </div>
+    </div>
+
+    <!-- STEP 6 -->
+    <div class="step" data-step="6">
+      <div class="step-header"><h2 class="step-title">Dining Preferences & Wrap-Up</h2></div>
+
+      <div class="q">
+        <h3 class="q-title">Catering Needs</h3>
+        <div class="options">
+          <div class="option"><input type="radio" name="food_preference" value="Must Needed" id="f1"><label class="opt-label" for="f1">Must Needed</label></div>
+          <div class="option"><input type="radio" name="food_preference" value="Good To Have One" id="f2"><label class="opt-label" for="f2">Good To Have One</label></div>
+          <div class="option"><input type="radio" name="food_preference" value="Will Manage Self" id="f3"><label class="opt-label" for="f3">Will Manage Self</label></div>
+        </div>
+      </div>
+
+      <div class="q" data-required="true">
+        <h3 class="q-title">Confirmation Window<span class="req">*</span></h3>
+        <div class="options">
+          <div class="option"><input type="radio" name="decision_timeline" value="Within 15 Days" id="t1" required><label class="opt-label" for="t1">Within 15 Days</label></div>
+          <div class="option"><input type="radio" name="decision_timeline" value="Within a Month" id="t2"><label class="opt-label" for="t2">Within a Month</label></div>
+          <div class="option"><input type="radio" name="decision_timeline" value="Evaluating the options" id="t3"><label class="opt-label" for="t3">Evaluating the options.</label></div>
+        </div>
+        <p class="error-text">Please select a confirmation window.</p>
+      </div>
+
+      <div class="q">
+        <h3 class="q-title">Special Requests</h3>
+        <textarea name="additional_request" placeholder="Please mention any additional requirements"></textarea>
+      </div>
+
+      <div class="nav-row">
+        <button type="button" class="btn-back" data-back>&#8592; Back</button>
+        <button type="button" class="btn-next" id="reviewBtn">Review Requirement &#8594;</button>
+      </div>
+      <p class="form-fail" id="formFail">Something went wrong sending your requirement. Please try again in a moment.</p>
+    </div>
+
+
+    <!-- STEP 7: REVIEW -->
+    <div class="step" data-step="7">
+      <div class="step-header">
+        <h2 class="step-title">Review Your Requirement</h2>
+        <p class="q-help">Please check the details below before submitting. You can go back and edit anything if needed.</p>
+      </div>
+      <div class="review-list" id="reviewList"></div>
+      <div class="nav-row">
+        <button type="button" class="btn-back" id="editBtn">&#8592; Edit</button>
+        <button type="submit" class="btn-next" id="submitBtn">Submit Requirement &#8594;</button>
+      </div>
+      <p class="form-fail" id="formFailReview">Something went wrong sending your requirement. Please try again in a moment.</p>
+    </div>
+
+  </form>
+</div>
+
+<div class="success-screen" id="successScreen">
+  <div class="success-mark">&#10003;</div>
+  <h2 class="success-title">Thank You! Your Requirement Has Been Received.</h2>
+  <p>Thank you for sharing your long-stay accommodation requirements with CorpHousing by StayRelive. Our team will review your requirements and identify suitable accommodation options based on the information provided.</p>
+  <a class="btn-home" href="{{ path('<front>') }}">Back to Home Page</a>
+  <div class="success-brand">
+    <div class="tag">CORPORATE LIVING, SIMPLIFIED.</div>
+  </div>
+</div>
+</div>

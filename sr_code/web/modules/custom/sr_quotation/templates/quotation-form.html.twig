@@ -16,7 +16,10 @@
                     {{ form.booking_info.dates.check_out_date }}
                     {{ form.booking_info.times.check_in_time }}
                     {{ form.booking_info.times.check_out_time }}
-                    {{ form.booking_info.nights }}
+                    <div class="nights-wrapper">
+                        {{ form.booking_info.nights }}
+                        {{ form.booking_info.nights_manual }}
+                    </div>
                     {{ form.booking_info.enquired_location }}
                     {{ form.booking_info.agent_name }}
                     {{ form.booking_info.agent_phone }}

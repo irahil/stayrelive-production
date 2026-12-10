@@ -91,6 +91,8 @@
         var checkOutEl = form.querySelector('.datepicker[data-date-type="check-out"]');
         var nightsEl = form.querySelector('.nights-field');
         if (!checkInEl || !checkOutEl || !nightsEl) return;
+        var manualEl = form.querySelector('.nights-manual-toggle');
+        if (manualEl && manualEl.checked) return;
         var checkInVal = (checkInEl.value || '').trim();
         var checkOutVal = (checkOutEl.value || '').trim();
         if (!checkInVal || !checkOutVal) return;
@@ -102,11 +104,23 @@
         nightsEl.value = nights >= 0 ? nights : '';
       }
       // Run on input change too (e.g. manual typing)
+      once('srQuotationNightsManual', '.nights-manual-toggle', context).forEach(function (toggle) {
+        var nightsEl = toggle.form ? toggle.form.querySelector('.nights-field') : null;
+        if (!nightsEl) return;
+        nightsEl.readOnly = !toggle.checked;
+        toggle.addEventListener('change', function () {
+          nightsEl.readOnly = !toggle.checked;
+          if (toggle.checked) {
+            nightsEl.focus();
+          }
+          else {
+            updateNightsFromDates(toggle);
+          }
+        });
+      });
+
       once('srQuotationNightsFromDates', 'form .datepicker', context).forEach(function (element) {
         element.addEventListener('change', function () {
-          updateNightsFromDates(element);
-        });
-        element.addEventListener('blur', function () {
           updateNightsFromDates(element);
         });
       });

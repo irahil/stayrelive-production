@@ -19,6 +19,7 @@ use Drupal\sr_mapping\Processing\IHJsonParser;
 use Drupal\sr_mapping\Processing\JsonParser;
 use Drupal\sr_mapping\Processing\CsvParser;
 use Drupal\sr_mapping\Processing\Importer;
+use Drupal\sr_mapping\Processing\BluegroundJsonParser;
 
 class ImportProperty implements ContainerInjectionInterface {
     /**
@@ -75,8 +76,33 @@ class ImportProperty implements ContainerInjectionInterface {
             case 'spacest':
                 JsonParser::parse($property_name, $arr_property);
             break;
+            case 'blueground':
+                BluegroundJsonParser::parse($property_name, $arr_property);
+            break;
             default:
         }
+    }
+
+    public function getOauthToken($arr_property) {
+        $client_token = new Client();
+        $headers = [
+            'Content-Type' => 'application/x-www-form-urlencoded'
+        ];
+        $options = [
+            'form_params' => [
+                'grant_type' => 'client_credentials',
+                'client_id' => $arr_property['clientId'],
+                'client_secret' => $arr_property['clientSecret']
+            ]
+        ];
+        $request = new Request('POST', $arr_property['endpoint_authenticate'], $headers);
+        $res = $client_token->sendAsync($request, $options)->wait();
+
+        $arr_auth_info = json_decode($res->getBody(), TRUE);
+        if (!isset($arr_auth_info['access_token']) || $arr_auth_info['access_token'] == '') {
+            return FALSE;
+        }
+        return $arr_auth_info['access_token'];
     }
 
     public function downloadPropertyFile($property_name) {
@@ -88,6 +114,124 @@ class ImportProperty implements ContainerInjectionInterface {
         }
 
         switch ($arr_property['download']['type']) {
+            case 'oauth2_blueground':
+                list($private_path_to_process, $private_path_completed_process, $private_path_error_process)
+                        = Profiler::getProfileFilePath($property_name);
+
+                $oauth_token = $this->getOauthToken($arr_property);
+
+                //echo "TOKEN : " . $oauth_token;
+                if (!$oauth_token) {
+                    echo "\nUnable to get access token for provider : " . $property_name;
+                    return FALSE;
+                }
+                echo "\nAccess token obtained successfully for provider : " . $property_name;
+                
+                $client = new Client();
+
+                $headers = [
+                    'Authorization' => 'Bearer ' . $oauth_token,
+                    'Api-Version' => '1',
+                    'Accept' => 'application/json',
+                ];
+
+                $baseUrl = $arr_property['download']['endpoint'];
+                $cursor = NULL;
+                $page = 0;
+                $totalProperties = 0;
+
+                try {
+                    $cursor = NULL;
+                    $page = 1;
+                    $totalProperties = 0;
+
+                    /** @var \Drupal\Core\File\FileSystemInterface $file_system */
+                    $file_system = \Drupal::service('file_system');
+
+                    do {
+                        $query = ['pageSize' => 100];
+
+                        if ($cursor !== NULL) {
+                        $query['cursor'] = $cursor;
+                        }
+
+                        $url = $baseUrl . '?' . http_build_query($query);
+
+                        $request = new Request('GET', $url, $headers);
+                        $res = $client->request('GET', $url, ['headers' => $headers]);
+
+                        if ($res->getStatusCode() !== 200) {
+                            throw new \RuntimeException('API request failed with status ' . $res->getStatusCode());
+                        }
+
+                        $arr_property_data = json_decode((string) $res->getBody(), TRUE);
+
+                        if (!is_array($arr_property_data) || !isset($arr_property_data['properties'])) {
+                            throw new \RuntimeException('Invalid JSON received from API.');
+                        }
+
+                        $properties = $arr_property_data['properties'];
+
+                        if (!empty($properties)) {
+                            // One unique file per page.
+                            $file_name = sprintf(
+                                '%s_page_%s_%s.json',
+                                $property_name,
+                                $page,
+                                date('YmdHis')
+                            );
+
+                            $filePath = $private_path_to_process . $file_name;
+                            $directory = dirname($filePath);
+
+                            $file_system->prepareDirectory(
+                                $directory,
+                                FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS
+                            );
+
+                            $handle = fopen($filePath, 'wb');
+
+                            if ($handle === FALSE) {
+                                throw new \RuntimeException('Unable to open file for writing: ' . $filePath);
+                            }
+
+                            $pageJson = json_encode(
+                                $properties,
+                                JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+                            );
+
+                            if ($pageJson === FALSE) {
+                                throw new \RuntimeException('Failed to encode page ' . $page . '.');
+                            }
+
+                            fwrite($handle, $pageJson);
+                            fclose($handle);
+
+                            $totalProperties += count($properties);
+
+                            echo "\nCreated {$filePath} with " . count($properties) . ' properties.';
+                        }
+
+                        $cursor = $arr_property_data['nextCursor'] ?? NULL;
+                        $page++;
+
+                        unset($arr_property_data, $properties, $pageJson, $res, $request);
+                        gc_collect_cycles();
+                    } while (!empty($cursor));
+
+                    echo "\nDownloaded {$totalProperties} properties across " . ($page - 1) . ' page(s).';
+                    return TRUE;
+                }
+                catch (\Throwable $exception) {
+                if (isset($handle) && is_resource($handle)) {
+                    fclose($handle);
+                }
+
+                echo "\nDownload failed: " . $exception->getMessage();
+                return FALSE;
+                }
+
+            break;
             case 'https':
                 $client = new Client();
                 try {

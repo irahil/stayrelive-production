@@ -7,7 +7,10 @@ declare(strict_types=1);
  * Provides a propertyfile entity type.
  */
 
+use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
 use Drupal\Core\Render\Element;
+use Drupal\propertyfile\PropertyfileInterface;
+use Drupal\propertyfile\PropertyfileSummary;
 use Drupal\user\UserInterface;
 
 /**
@@ -16,7 +19,38 @@ use Drupal\user\UserInterface;
 function propertyfile_theme(): array {
   return [
     'propertyfile' => ['render element' => 'elements'],
+    'propertyfile_summary' => [
+      'variables' => [
+        'label' => '',
+        'status_label' => '',
+        'tone' => 'neutral',
+        'notice' => NULL,
+        'actions' => [],
+        'stats' => [],
+        'details' => [],
+        'errors' => [],
+        'warnings' => [],
+        'properties' => [],
+        'properties_more' => 0,
+        'imported' => FALSE,
+      ],
+    ],
   ];
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_view() for propertyfile entities.
+ *
+ * Replaces the raw field list on the propertyfile page with an import summary.
+ */
+function propertyfile_propertyfile_view(array &$build, PropertyfileInterface $entity, EntityViewDisplayInterface $display, string $view_mode): void {
+  if ($view_mode !== 'full') {
+    return;
+  }
+  foreach (Element::children($build) as $key) {
+    unset($build[$key]);
+  }
+  $build['summary'] = PropertyfileSummary::build($entity);
 }
 
 /**

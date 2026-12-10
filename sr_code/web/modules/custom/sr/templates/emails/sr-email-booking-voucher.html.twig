@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Booking Voucher — StayRelive</title>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    @media (prefers-color-scheme: dark) { .dark-bg { background-color: #ffffff !important; } }
+  </style>
+</head>
+<body style="margin:0; padding:0; background-color:#ffffff; font-family:'Roboto', Arial, sans-serif;">
+  <center style="width:100%; background-color:#ffffff;" class="dark-bg">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td align="center" style="padding:40px 0;">
+          <table width="600" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff; border-radius:8px; overflow:hidden; border:1px solid #eeeeee;" class="dark-bg">
+
+            <!-- LOGO -->
+            <tr>
+              <td align="center" style="padding:25px;">
+                <img src="https://stayrelive.com/sites/default/files/sr-logo.png" height="50" alt="StayRelive Logo" style="display:block;">
+              </td>
+            </tr>
+
+            <!-- VOUCHER HEADER -->
+            <tr>
+              <td style="padding:0 30px;">
+                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#1590A0; border-radius:6px;">
+                  <tr>
+                    <td style="padding:24px;">
+                      <p style="margin:0 0 4px; color:#d7f0f4; font-size:13px; letter-spacing:1px; text-transform:uppercase;">Hotel Booking Voucher</p>
+                      <h1 style="margin:0 0 12px; color:#ffffff; font-size:22px;">{{ rg_hotel_name }}</h1>
+                      {% if rg_hotel_address %}<p style="margin:0; color:#ffffff; font-size:14px;">{{ rg_hotel_address }}{% if rg_hotel_country %}, {{ rg_hotel_country }}{% endif %}</p>{% endif %}
+                      {% if rg_hotel_phone %}<p style="margin:4px 0 0; color:#ffffff; font-size:14px;">Phone: {{ rg_hotel_phone }}</p>{% endif %}
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- MAIN CONTENT -->
+            <tr>
+              <td style="padding:30px; background:#f9f9f9; color:#000000; font-size:16px; line-height:24px;">
+
+                <p style="margin:0 0 8px; color:#1e7e34; font-size:18px; font-weight:600;">Your Booking has been Confirmed</p>
+                <p style="margin:0 0 24px;">Dear <strong>{{ username }}</strong>, thank you for booking with StayRelive. Please find your reservation details below.</p>
+
+                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px; background:#ffffff; border:1px solid #e0e0e0; border-radius:6px;">
+                  <tr>
+                    <td style="padding:20px;">
+                      <table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px; line-height:22px;">
+                        <tr>
+                          <td style="padding:4px 0; color:#666666;">Confirmation No.</td>
+                          <td style="padding:4px 0; text-align:right; font-weight:700; color:#1590A0;">{{ rg_confirmation_number }}</td>
+                        </tr>
+                        <tr>
+                          <td style="padding:4px 0; color:#666666;">Booking Reference</td>
+                          <td style="padding:4px 0; text-align:right; font-weight:600;">#{{ booking_id }}</td>
+                        </tr>
+                        <tr>
+                          <td style="padding:4px 0; color:#666666;">Full Name</td>
+                          <td style="padding:4px 0; text-align:right; font-weight:600;">{{ username }}</td>
+                        </tr>
+                        <tr>
+                          <td style="padding:4px 0; color:#666666;">Number of Guests</td>
+                          <td style="padding:4px 0; text-align:right; font-weight:600;">{{ rg_guest_count }}</td>
+                        </tr>
+                        <tr>
+                          <td style="padding:4px 0; color:#666666;">Check-in Date</td>
+                          <td style="padding:4px 0; text-align:right; font-weight:600;">{{ from_date }}</td>
+                        </tr>
+                        <tr>
+                          <td style="padding:4px 0; color:#666666;">Check-out Date</td>
+                          <td style="padding:4px 0; text-align:right; font-weight:600;">{{ to_date }}</td>
+                        </tr>
+                        {% if additional_information %}
+                        <tr>
+                          <td style="padding:4px 0; color:#666666; vertical-align:top;">Special Requests</td>
+                          <td style="padding:4px 0; text-align:right; font-weight:600;">{{ additional_information }}</td>
+                        </tr>
+                        {% endif %}
+                        <tr>
+                          <td style="padding:4px 0; color:#666666;">Total Amount</td>
+                          <td style="padding:4px 0; text-align:right; font-weight:600;">{{ rg_currency }} {{ rg_total }}</td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                </table>
+
+                {% if rg_cancellation %}
+                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px; background:#fff8ec; border:1px solid #f0dfb8; border-radius:6px;">
+                  <tr>
+                    <td style="padding:16px 20px; font-size:14px; color:#7a5b12;">
+                      <strong>Cancellation Policy:</strong> {{ rg_cancellation }}
+                    </td>
+                  </tr>
+                </table>
+                {% endif %}
+
+                <p style="margin:0 0 8px; font-weight:600;">Terms &amp; Conditions</p>
+                <p style="margin:0 0 12px; font-size:13px; color:#555555; line-height:20px;">
+                  Please present a valid government-issued photo ID and this voucher (printed or digital) at check-in.
+                  Standard check-in/check-out times are set by the property; early check-in or late check-out are subject
+                  to availability and may incur additional charges. Full or partial payment may be required depending on
+                  the selected rate plan, with any outstanding balance settled directly with the property on arrival.
+                  Cancellation or no-show outside the policy above may result in a charge as noted. Any amendment to this
+                  reservation is subject to availability and may result in rate changes. The primary guest is responsible
+                  for the conduct of all occupants and any damages caused during the stay. The property is not responsible
+                  for loss, theft, or damage to personal belongings.
+                </p>
+
+                <p style="margin:24px 0 0; font-size:14px;">For any questions, email: <a href="mailto:book@stayrelive.com" style="color:#1D1D1D; text-decoration:none; font-weight:600;">book@stayrelive.com</a></p>
+                <p style="margin:5px 0 0; font-size:14px;">Phone: <a href="tel:+971551076902" style="color:#1D1D1D; text-decoration:none;">+971 55 107 6902</a></p>
+
+                <p style="margin:24px 0 0; font-size:14px; font-weight:500;">*Please save this voucher for your records. Your confirmation number will be needed for all future correspondence regarding this booking.*</p>
+
+              </td>
+            </tr>
+
+            <!-- SOCIAL FOOTER -->
+            <tr>
+              <td align="center" style="padding:40px 30px; background:#f9f9f9; text-align:center;">
+                <h2 style="margin:0 0 20px; font-size:22px; color:#000000;">StayRelive</h2>
+                <table align="center" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td style="padding:0 8px;"><a href="https://www.instagram.com/stayrelive" target="_blank"><img src="https://cdn-icons-png.flaticon.com/512/1077/1077042.png" width="28" height="28" alt="Instagram"></a></td>
+                    <td style="padding:0 8px;"><a href="https://www.linkedin.com/company/stayrelive/" target="_blank"><img src="https://cdn-icons-png.flaticon.com/512/13266/13266142.png" width="28" height="28" alt="LinkedIn"></a></td>
+                    <td style="padding:0 8px;"><a href="https://www.facebook.com/StayRelive/" target="_blank"><img src="https://cdn-icons-png.flaticon.com/512/13266/13266170.png" width="28" height="28" alt="Facebook"></a></td>
+                    <td style="padding:0 8px;"><a href="https://wa.me/916362730626" target="_blank"><img src="https://cdn-icons-png.flaticon.com/512/466/466966.png" width="28" height="28" alt="WhatsApp"></a></td>
+                    <td style="padding:0 8px;"><a href="https://x.com/StayRelive" target="_blank"><img src="https://cdn-icons-png.flaticon.com/512/14417/14417460.png" width="28" height="28" alt="Twitter/X"></a></td>
+                  </tr>
+                </table>
+                <p style="margin:25px 0 0; font-size:12px; color:#999999;">&copy; {{ "now"|date("Y") }} StayRelive. All rights reserved.</p>
+              </td>
+            </tr>
+
+          </table>
+        </td>
+      </tr>
+    </table>
+  </center>
+</body>
+</html>

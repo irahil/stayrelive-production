@@ -13,7 +13,13 @@ jQuery(document).ready(function ($) {
     + '</div>';
   document.body.appendChild(overlay);
 
+  // Uses the site-wide page loader (logo and progress line) when the theme
+  // provides it, so search and page loads look the same.
   function showLoader() {
+    if (window.srPageLoader) {
+      window.srPageLoader.start({ text: 'Searching properties…', immediate: true });
+      return;
+    }
     overlay.classList.remove('sr-search-loader-fade');
     overlay.removeAttribute('hidden');
   }
@@ -21,6 +27,9 @@ jQuery(document).ready(function ($) {
   // Fades the overlay out (matching corphousing's loader transition) before
   // hiding it, rather than switching it off instantly.
   function hideLoader() {
+    if (window.srPageLoader) {
+      window.srPageLoader.reset();
+    }
     overlay.classList.add('sr-search-loader-fade');
     setTimeout(function () {
       overlay.setAttribute('hidden', 'hidden');

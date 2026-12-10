@@ -9,6 +9,7 @@ use Drupal\propertyfile\Entity\Propertyfile;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\vendor_management\vendor;
+use Drupal\property_process\PropertyCsvImporter;
 class CsvUploadForm extends FormBase {
 
   public function getFormId() {
@@ -45,6 +46,16 @@ class CsvUploadForm extends FormBase {
         'file_validate_extensions' => ['csv'],
         'file_validate_size' => [25600000],
       ],
+    ];
+
+    $sample_csv_path = \Drupal::service('extension.list.module')->getPath('propertyfile') . '/property_import_sample.csv';
+    $form['sample_csv'] = [
+      '#type' => 'link',
+      '#title' => $this->t('Download sample CSV'),
+      '#url' => \Drupal\Core\Url::fromUri('base:' . $sample_csv_path),
+      '#attributes' => ['download' => 'property_import_sample.csv'],
+      '#prefix' => '<div class="form-item sample-csv-link">',
+      '#suffix' => '</div>',
     ];
 
     $obj_vendor = new vendor(); 
@@ -115,6 +126,10 @@ class CsvUploadForm extends FormBase {
       ]);
       $entity->save();
       \Drupal::messenger()->addMessage($this->t('File uploaded and saved.'));
+
+      // Import the file straight away; the batch shows a progress bar and
+      // redirects to the file list when it finishes.
+      batch_set(PropertyCsvImporter::batch($entity->id()));
       $form_state->setRedirect('inventory_management.file_list');
     }
     else {

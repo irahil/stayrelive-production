@@ -11,6 +11,7 @@ use Drupal\Core\Entity\EntityInterface;
 use Drupal\views\Views;
 use Drupal\common_utilities\Utilities\commonUtil;
 use Drupal\sr\Controller\SrController;
+use Drupal\sr\Rategain;
 
 class HomeSearchForm extends FormBase {
   public function getFormId() {
@@ -76,12 +77,7 @@ class HomeSearchForm extends FormBase {
     ];
 
     $form['filter']['rooms'] = [
-      '#type' => 'select',
-      '#title' => $this->t('Rooms'),
-      '#options' => [
-        '1' => $this->t('1 Room'),
-        '2' => $this->t('2 Room'),
-      ],
+      '#type' => 'hidden',
       '#default_value' => '1',
       '#attributes' => array(
         'id' => array('edit-rooms'),
@@ -133,6 +129,14 @@ class HomeSearchForm extends FormBase {
   }
 
   public function validateForm(array &$form, FormStateInterface $form_state) {
+    $error = Rategain::occupancyError(
+      (int) $form_state->getValue('adult'),
+      (int) $form_state->getValue('kid'),
+      (array) ($form_state->getUserInput()['child_age'] ?? [])
+    );
+    if ($error) {
+      $form_state->setErrorByName('kid', $error);
+    }
   }
 
   public function submitForm(array &$form, FormStateInterface $form_state) {

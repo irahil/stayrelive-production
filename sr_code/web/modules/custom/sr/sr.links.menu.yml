@@ -19,9 +19,22 @@ sr.admin.rategain_settings:
   description: 'Configure RateGain SmartDistribution API credentials.'
   weight: 8
 
+sr.admin.rategain_bookings:
+  parent: sr.admin
+  title: 'RateGain Bookings'
+  route_name: sr.rategain_bookings
+  description: 'View RateGain booking details, confirmations & reservations.'
+  weight: 5
+
 sr.admin.approval:
   parent: sr.admin
   title: 'Approval Dashboard'
   route_name: user_registrationpassword.pending_users_page
   description: 'Approve or reject pending user accounts.'
   weight: 100
+sr.admin.long_stay_enquiries:
+  parent: sr.admin
+  title: 'Long Stay Enquiries'
+  route_name: sr.long_stay_enquiries
+  description: 'View corporate housing long-stay questionnaire submissions.'
+  weight: 6

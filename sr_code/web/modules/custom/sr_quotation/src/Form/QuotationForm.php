@@ -116,6 +116,11 @@ class QuotationForm extends FormBase
       ],
       '#description' => $this->t('Auto-filled from check-in and check-out dates.'),
     ];
+    $form['booking_info']['nights_manual'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Group Booking'),
+      '#attributes' => ['class' => ['nights-manual-toggle']],
+    ];
 
     $form['booking_info']['enquired_location'] = [
       '#type' => 'textfield',
@@ -838,10 +843,11 @@ apartment type; the design and detail may vary.'),
   {
     $values = $form_state->getValues();
 
-    // Recalculate nights from check-in and check-out dates (d-m-Y format).
+    // Recalculate nights from check-in and check-out dates (d-m-Y format)
+    // unless the user chose to edit the number of nights manually.
     $check_in = $values['check_in_date'] ?? '';
     $check_out = $values['check_out_date'] ?? '';
-    if ($check_in !== '' && $check_out !== '') {
+    if (empty($values['nights_manual']) && $check_in !== '' && $check_out !== '') {
       $d1 = \DateTime::createFromFormat('d-m-Y', trim($check_in));
       $d2 = \DateTime::createFromFormat('d-m-Y', trim($check_out));
       if ($d1 && $d2 && $d2 >= $d1) {

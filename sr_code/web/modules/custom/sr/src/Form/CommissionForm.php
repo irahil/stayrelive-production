@@ -12,6 +12,7 @@ class CommissionForm extends ConfigFormBase {
     'ratehawk' => 'RateHawk',
     'interhome' => 'InterHome',
     'rategain' => 'RateGain',
+    'blueground' => 'Blueground',
   );
 
   /**

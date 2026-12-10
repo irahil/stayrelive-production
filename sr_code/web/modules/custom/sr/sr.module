@@ -32,6 +32,14 @@ function sr_theme($existing, $type, $theme, $path)
     'sr_property_search_form' => [
       'render element' => 'form',
     ],
+    // Minimal variant used when PropertySearchForm is embedded elsewhere
+    // (e.g. the property detail page via drupal_form()) — same form/fields,
+    // but renders just the search bar instead of the full results grid,
+    // Google Map and filters modal that only make sense on its own page.
+    'sr_property_search_form__embed' => [
+      'render element' => 'form',
+      'base hook' => 'sr_property_search_form',
+    ],
     'sr_property_prefix_block' => [
       'variables' => [
         'text' => '',
@@ -50,6 +58,60 @@ function sr_theme($existing, $type, $theme, $path)
     ],
     'sr_booking_search_form' => [
       'render element' => 'form',
+    ],
+    'sr_booking_cancel_summary' => [
+      'variables' => [
+        'booking_id' => '',
+        'property_title' => '',
+        'image_url' => '',
+        'location' => '',
+        'check_in' => '',
+        'check_out' => '',
+        'nights' => 0,
+        'guests' => '',
+        'price' => '',
+        'policy' => '',
+        'is_free' => TRUE,
+      ],
+    ],
+    'sr_long_stay_questionnaire' => [
+      'variables' => [
+        'save_url' => '',
+      ],
+    ],
+    'sr_customer_bookings' => [
+      'variables' => [
+        'bookings' => [],
+        'counts' => [],
+        'search_url' => '',
+        'is_admin' => FALSE,
+      ],
+    ],
+    'sr_rategain_bookings_dashboard' => [
+      'variables' => [
+        'bookings' => [],
+        'filters'  => [],
+        'pager'    => [],
+      ],
+      'template' => 'sr-rategain-bookings-dashboard',
+    ],
+    'sr_booking_confirmation' => [
+      'variables' => [
+        'booking'            => [],
+        'booking_search_url' => '',
+      ],
+      'template' => 'sr-booking-confirmation',
+    ],
+    'sr_rategain_booking_detail' => [
+      'variables' => [
+        'booking'          => [],
+        'precheck'         => null,
+        'commit_request'   => null,
+        'commit_response'  => null,
+        'demand_booking_id' => null,
+        'cancel'           => null,
+      ],
+      'template' => 'sr-rategain-booking-detail',
     ],
     'contact_message_contact_us_form' => [
       'render element' => 'form',
@@ -89,6 +151,16 @@ function sr_theme($existing, $type, $theme, $path)
       'template' => 'emails/sr-email-agent-pending-approval',
       'path' => \Drupal::service('extension.list.module')->getPath('sr') . '/templates',
     ],
+    'sr_email_agent_registration_admin' => [
+      'variables' => [
+        'username' => NULL,
+        'user_id' => NULL,
+        'email' => NULL,
+        'edit_url' => NULL,
+      ],
+      'template' => 'emails/sr-email-agent-registration-admin',
+      'path' => \Drupal::service('extension.list.module')->getPath('sr') . '/templates',
+    ],
     'sr_email_agent_approved' => [
       'variables' => [
         'username' => NULL,
@@ -123,8 +195,9 @@ function sr_form_user_register_form_alter(&$form, \Drupal\Core\Form\FormStateInt
 
   if (in_array(strtolower($country_code), ['ae', 'sa', 'cz']) || $current_route_name == "agent_registration.register") {
     $form['field_is_agent']['widget']['value']['#default_value'] = 1;
+    \Drupal\sr\AgentSignup::alterForm($form, $form_state);
   } else {
-    $fields_to_hide = [
+    $fields_to_hide = array_merge(\Drupal\sr\AgentSignup::AGENT_FIELDS, [
       'field_agency_name',
       'field_agent_contact_number',
       'field_address',
@@ -143,7 +216,7 @@ function sr_form_user_register_form_alter(&$form, \Drupal\Core\Form\FormStateInt
       'field_company_registration_certi',
       'field_company_url',
       'field_branch_name',
-    ];
+    ]);
     foreach ($fields_to_hide as $field) {
       if (isset($form[$field])) {
         $form[$field]['#access'] = FALSE;
@@ -166,16 +239,43 @@ function sr_form_user_login_form_alter(&$form, &$form_state, $form_id)
  */
 function sr_user_login_submit(&$form, \Drupal\Core\Form\FormStateInterface $form_state)
 {
-  $url = Url::fromRoute('<front>', array())->toString();
+  $request = \Drupal::service('request_stack')->getCurrentRequest();
+
   // Check if a destination was set, probably on an exception controller.
   // @see \Drupal\user\Form\UserLoginForm::submitForm()
-  $request = \Drupal::service('request_stack')->getCurrentRequest();
-  if (!$request->request->has('destination')) {
-    \Drupal::messenger()->addStatus("Logged in successfully!\n");
-    commonUtil::my_goto_t2($url);
-  } else {
+  if ($request->request->has('destination')) {
     $request->query->set('destination', $request->request->get('destination'));
+    return;
   }
+
+  // Destination stashed in session by sr_share_form_alter() when the user
+  // was prompted to log in from a non-login page.
+  $session = \Drupal::service('session');
+  $destination = $session->get('destination');
+  if ($destination) {
+    $session->remove('destination');
+    $destination = ltrim($destination, '/');
+    try {
+      $url = Url::fromUserInput('/' . $destination);
+      commonUtil::my_goto_t2($url->toString());
+      return;
+    } catch (\Exception $e) {
+      \Drupal::logger('sr')->error('Invalid destination URL: ' . $destination);
+    }
+  }
+
+  // Fall back to the referer if no destination was set.
+  $referer = $request->server->get('HTTP_REFERER');
+  if ($referer) {
+    $referer_url = Url::fromUri($referer);
+    if ($referer_url->isRouted()) {
+      commonUtil::my_goto_t2($referer_url->toString());
+      return;
+    }
+  }
+
+  \Drupal::messenger()->addStatus("Logged in successfully!\n");
+  commonUtil::my_goto_t2(Url::fromRoute('<front>', array())->toString());
 }
 
 /**
@@ -203,6 +303,18 @@ function sr_mail($key, &$message, $params)
       }
       break;
       
+    case 'long_stay_enquiry':
+      $message['from'] = $from;
+      $message['subject'] = $params['subject'];
+      $message['params']['is_html'] = TRUE;
+      $message['body'][] = $params['message'];
+      $message['headers']['MIME-Version'] = '1.0';
+      $message['headers']['Content-Type'] = 'text/html; charset=UTF-8';
+      $message['headers']['Content-Transfer-Encoding'] = '8Bit';
+      $message['headers']['From'] = $site_name . '<' . $from . '>';
+      $message['headers']['Reply-To'] = $params['reply_to'] ?? $from;
+      break;
+
     case 'booking_confirm':
       $message['from'] = $from;
       $message['subject'] = $params['subject'];
@@ -232,6 +344,24 @@ function sr_mail($key, &$message, $params)
         '#username' => Html::escape($user->getDisplayName()),
         '#user_id' => $user->id(),
         '#email' => Html::escape($user->getEmail()),
+      ];
+      $message['body'][] = \Drupal::service('renderer')->renderPlain($build);
+      $message['headers']['Content-Type'] = 'text/html; charset=UTF-8';
+      $message['headers']['From'] = $site_name . '<' . $from . '>';
+      $message['headers']['Reply-To'] = $from;
+      break;
+    case 'agent_registration_admin':
+      $user = $params['user'];
+      $edit_url = $user->toUrl('edit-form', ['absolute' => TRUE])->toString();
+      $message['subject'] = t('New agent registration pending approval: @name', [
+        '@name' => $user->getDisplayName(),
+      ]);
+      $build = [
+        '#theme' => 'sr_email_agent_registration_admin',
+        '#username' => $user->getDisplayName(),
+        '#user_id' => $user->id(),
+        '#email' => $user->getEmail(),
+        '#edit_url' => $edit_url,
       ];
       $message['body'][] = \Drupal::service('renderer')->renderPlain($build);
       $message['headers']['Content-Type'] = 'text/html; charset=UTF-8';
@@ -373,10 +503,39 @@ function sr_mail_alter(&$message)
  */
 function sr_user_insert(\Drupal\user\UserInterface $user) {
   if (!empty($user->field_is_agent->value) && $user->field_is_agent->value == 1) {
+    \Drupal::logger('sr')->notice('Agent registered: @name (user @uid, @email).', [
+      '@name' => $user->getDisplayName(),
+      '@uid' => $user->id(),
+      '@email' => $user->getEmail(),
+    ]);
     // Send the pending approval email
-    \Drupal::service('plugin.manager.mail')->mail('sr', 'agent_pending_approval', $user->getEmail(), $user->getPreferredLangcode(), [
+    $result = \Drupal::service('plugin.manager.mail')->mail('sr', 'agent_pending_approval', $user->getEmail(), $user->getPreferredLangcode(), [
       'user' => $user,
     ]);
+    if (empty($result['result'])) {
+      \Drupal::logger('sr')->error('Agent pending approval email to @email failed for user @uid.', [
+        '@email' => $user->getEmail(),
+        '@uid' => $user->id(),
+      ]);
+    }
+    // Notify the admin about the new agent registration.
+    $site_config = \Drupal::config('system.site');
+    $admin_email = $site_config->get('mail_notification') ?: $site_config->get('mail');
+    $admin_result = \Drupal::service('plugin.manager.mail')->mail('sr', 'agent_registration_admin', $admin_email, \Drupal::languageManager()->getDefaultLanguage()->getId(), [
+      'user' => $user,
+    ]);
+    if (!empty($admin_result['result'])) {
+      \Drupal::logger('sr')->notice('Agent registration admin email for user @uid sent to @to.', [
+        '@uid' => $user->id(),
+        '@to' => $admin_email,
+      ]);
+    }
+    else {
+      \Drupal::logger('sr')->error('Agent registration admin email for user @uid to @to failed.', [
+        '@uid' => $user->id(),
+        '@to' => $admin_email,
+      ]);
+    }
     // Set a session flag to show custom message
     \Drupal::request()->getSession()->set('sr_agent_registration', TRUE);
   }
@@ -438,14 +597,7 @@ function sr_form_user_form_alter(&$form, FormStateInterface $form_state, $form_i
       !in_array('administrator', $roles) &&
       !in_array('sr_admin', $roles)) {
 
-    $fields_to_hide = [
-      'field_is_agent',
-      'field_agency_name',
-      'field_agent_contact_number',
-      'field_agent_email_address',
-      'field_branch_name',
-      'field_iata_status',
-    ];
+    $fields_to_hide = array_merge(['field_is_agent'], \Drupal\sr\AgentSignup::AGENT_FIELDS);
     foreach ($fields_to_hide as $field_name) {
       if (isset($form[$field_name])) {
         $form[$field_name]['#access'] = FALSE;

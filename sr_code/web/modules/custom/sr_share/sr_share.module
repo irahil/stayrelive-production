@@ -1,8 +1,6 @@
 <?php
 
 use Drupal\user\UserInterface;
-use Symfony\Component\HttpFoundation\RedirectResponse;
-use Drupal\Core\Url;
 
 function sr_share_preprocess_block(&$variables) {
   if ($variables['elements']['#plugin_id'] == 'share_button_block') {
@@ -101,9 +99,8 @@ function sr_share_user_login(UserInterface $account) {
 
   $session = \Drupal::service('session');
 
-  // Retrieve the flag_node_id and destination from the session.
+  // Retrieve the flag_node_id from the session.
   $flag_node_id = $session->get('flag_node_id');
-  $destination = $session->get('destination');
 
   // Process flagging if a flag_node_id is set.
   if ($flag_node_id) {
@@ -122,38 +119,10 @@ function sr_share_user_login(UserInterface $account) {
     // Clear the flag_node_id after processing
     $session->remove('flag_node_id');
   }
-  // Handle redirection
-  if ($destination) {
-    // Clear the destination from session
-    $session->remove('destination');
-    
-    // Ensure the destination is properly formatted
-    $destination = ltrim($destination, '/');
-    
-    // Check if this is a valid path
-    try {
-      $url = Url::fromUserInput('/' . $destination);
-      $response = new RedirectResponse($url->toString());
-      $response->send();
-      exit;
-    } catch (\Exception $e) {
-      \Drupal::logger('sr_share')->error('Invalid destination URL: ' . $destination);
-    }
-  }
-  
-  // Fallback to the referer if destination wasn't set
-  $referer = $request->server->get('HTTP_REFERER');
-  if ($referer) {
-    $referer_url = Url::fromUri($referer);
-    if ($referer_url->isRouted()) {
-      $response = new RedirectResponse($referer_url->toString());
-      $response->send();
-      exit;
-    }
-  }
-  
-  // Final fallback: If no destination, redirect to home
-  $response = new RedirectResponse('/');
-  $response->send();
-  exit;
+
+  // Post-login redirect (session destination / referer / front-page fallback)
+  // is handled by sr_user_login_submit() in sr.module instead of here — it
+  // sets the 'destination' query param and lets Drupal's normal response
+  // pipeline perform the redirect, rather than calling exit() mid-hook,
+  // which raced with the session write triggered by user_login_finalize().
 }

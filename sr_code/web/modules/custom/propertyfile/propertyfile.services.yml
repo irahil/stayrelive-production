@@ -1,0 +1,5 @@
+services:
+  propertyfile.route_subscriber:
+    class: Drupal\propertyfile\Routing\RouteSubscriber
+    tags:
+      - { name: event_subscriber }

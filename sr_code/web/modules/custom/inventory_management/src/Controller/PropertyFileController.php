@@ -5,6 +5,9 @@ use Drupal\Core\Controller\ControllerBase;
 use Drupal\inventory_management\files;
 use Drupal\Core\Link;
 use Drupal\Core\Url;
+use Drupal\Component\Utility\Html;
+use Drupal\property_process\PropertyCsvImporter;
+use Drupal\propertyfile\Entity\Propertyfile;
 use Drupal\file\Entity\File;
 use Drupal\user\Entity\User;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -52,6 +55,7 @@ class PropertyFileController extends ControllerBase {
                 $this->t('Uploaded On'),
                 $this->t('Status'),
                 $this->t('Error'),
+                $this->t('Actions'),
             ),
             '#attributes' => array(
                 'class' => array(
@@ -99,8 +103,26 @@ class PropertyFileController extends ControllerBase {
                 );
                 $form['search_result']['result'][$key_result]['error'] = array(
                     '#title_display' => 'invisible',
-                    '#markup' => "".$val_result['error__value']."",
+                    // One problem per line; the text comes from the CSV, so escape it.
+                    '#markup' => nl2br(Html::escape($val_result['error__value'] ?? '')),
                 );
+
+                // Publish/unpublish everything this file imported, once it
+                // has recorded which properties those are.
+                $form['search_result']['result'][$key_result]['actions'] = [];
+                if (!empty(PropertyCsvImporter::importedNids(Propertyfile::load($val_result['id']))['property_nids'])) {
+                    foreach (['publish' => $this->t('Publish'), 'unpublish' => $this->t('Unpublish')] as $op => $title) {
+                        $form['search_result']['result'][$key_result]['actions'][$op] = [
+                            '#type' => 'link',
+                            '#title' => $title,
+                            '#url' => Url::fromRoute('inventory_management.propertyfile_publish', [
+                                'propertyfile' => $val_result['id'],
+                                'op' => $op,
+                            ]),
+                            '#suffix' => ' ',
+                        ];
+                    }
+                }
             }
 
         }

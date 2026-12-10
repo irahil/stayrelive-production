@@ -1,0 +1,107 @@
+{#
+/**
+ * @file
+ * Import summary on a propertyfile's page.
+ *
+ * @see \Drupal\propertyfile\PropertyfileSummary::build()
+ */
+#}
+<div class="pf-summary">
+  <header class="pf-summary__header">
+    <div class="pf-summary__title">
+      <h2 class="pf-summary__label">{{ label }}</h2>
+      <span class="pf-badge pf-badge--{{ tone }}">{{ status_label }}</span>
+    </div>
+    {% if actions %}
+      <div class="pf-summary__actions">{{ actions }}</div>
+    {% endif %}
+  </header>
+
+  {% if notice %}
+    <div class="pf-notice pf-notice--{{ tone }}" role="status">{{ notice }}</div>
+  {% endif %}
+
+  <div class="pf-stats">
+    {% for stat in stats %}
+      <div class="pf-stat{{ stat.tone ? ' pf-stat--' ~ stat.tone }}">
+        <span class="pf-stat__value">{{ stat.value }}</span>
+        <span class="pf-stat__label">{{ stat.label }}</span>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="pf-columns">
+    <section class="pf-card">
+      <h3 class="pf-card__title">{{ 'Upload details'|t }}</h3>
+      <dl class="pf-details">
+        {% for item in details %}
+          <dt>{{ item.label }}</dt>
+          <dd>{{ item.value }}</dd>
+        {% endfor %}
+      </dl>
+    </section>
+
+    <section class="pf-card">
+      <h3 class="pf-card__title">{{ 'Problems'|t }}</h3>
+      {% if errors or warnings %}
+        {% if errors %}
+          <h4 class="pf-problems__heading pf-problems__heading--error">{{ 'Skipped (@count)'|t({'@count': errors|length}) }}</h4>
+          <ul class="pf-problems pf-problems--error">
+            {% for line in errors %}<li>{{ line }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+        {% if warnings %}
+          <h4 class="pf-problems__heading pf-problems__heading--warning">{{ 'Imported with warnings (@count)'|t({'@count': warnings|length}) }}</h4>
+          <ul class="pf-problems pf-problems--warning">
+            {% for line in warnings %}<li>{{ line }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      {% elseif imported %}
+        <p class="pf-empty pf-empty--success">{{ 'Every row was imported without problems.'|t }}</p>
+      {% else %}
+        <p class="pf-empty">{{ 'Problems found during the import will be listed here.'|t }}</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <section class="pf-card">
+    <h3 class="pf-card__title">{{ 'Imported properties'|t }}</h3>
+    {% if properties %}
+      <div class="pf-table-wrap">
+        <table class="pf-table">
+          <thead>
+            <tr>
+              <th>{{ 'Property'|t }}</th>
+              <th>{{ 'Rooms'|t }}</th>
+              <th>{{ 'Status'|t }}</th>
+              <th><span class="visually-hidden">{{ 'Operations'|t }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for property in properties %}
+              <tr>
+                <td>
+                  {% if property.url %}<a href="{{ property.url }}">{{ property.title }}</a>{% else %}{{ property.title }}{% endif %}
+                </td>
+                <td>{{ property.rooms }}</td>
+                <td>
+                  {% if property.published is same as(true) %}
+                    <span class="pf-badge pf-badge--success">{{ 'Live'|t }}</span>
+                  {% elseif property.published is same as(false) %}
+                    <span class="pf-badge pf-badge--neutral">{{ 'Draft'|t }}</span>
+                  {% endif %}
+                </td>
+                <td>{% if property.edit_url %}<a href="{{ property.edit_url }}">{{ 'Edit'|t }}</a>{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if properties_more %}
+        <p class="pf-more">{{ '…and @count more.'|t({'@count': properties_more}) }}</p>
+      {% endif %}
+    {% else %}
+      <p class="pf-empty">{{ 'No properties have been imported from this file yet.'|t }}</p>
+    {% endif %}
+  </section>
+</div>

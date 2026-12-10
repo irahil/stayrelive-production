@@ -1,0 +1,210 @@
+{#
+/**
+ * Customer "My bookings" list: count tiles that filter the list (Upcoming,
+ * Completed, Cancelled) and one compact card per booking.
+ * sr_customer_bookings.js filters and pages the cards 10 at a time. The
+ * first 10 upcoming cards are the only ones rendered visible, so the page
+ * does not flash every booking before the script runs.
+ */
+#}
+{% set tiles = [
+  {'key': 'upcoming', 'label': 'Upcoming trips'|t, 'count': counts.upcoming|default(0), 'icon': 'bi-airplane'},
+  {'key': 'past', 'label': 'Completed trips'|t, 'count': counts.past|default(0), 'icon': 'bi-check-lg'},
+  {'key': 'cancelled', 'label': 'Cancelled trips'|t, 'count': counts.cancelled|default(0), 'icon': 'bi-x-lg'},
+] %}
+<div class="sr-mybookings" data-sr-mybookings>
+  <div class="sr-mybookings__stats" role="tablist">
+    {% for tile in tiles %}
+      <button type="button" class="sr-mybookings__tab sr-stat sr-stat--{{ tile.key }}{{ loop.first ? ' is-active' }}" role="tab"
+        data-tab="{{ tile.key }}" aria-selected="{{ loop.first ? 'true' : 'false' }}">
+        <span class="sr-stat__count">{{ tile.count }}</span>
+        <span class="sr-stat__label">{{ tile.label }}</span>
+        <i class="sr-stat__icon bi {{ tile.icon }}" aria-hidden="true"></i>
+      </button>
+    {% endfor %}
+  </div>
+
+  {% for tile in tiles %}
+    <div class="sr-mybookings__empty" data-empty="{{ tile.key }}"{{ tile.count > 0 or not loop.first ? ' hidden' }}>
+      <p class="sr-mybookings__empty-title">
+        {% if tile.key == 'upcoming' %}{{ 'You have no upcoming bookings.'|t }}
+        {% elseif tile.key == 'past' %}{{ 'You have no completed bookings.'|t }}
+        {% else %}{{ 'You have no cancelled bookings.'|t }}{% endif %}
+      </p>
+      {% if tile.key == 'upcoming' %}
+        <a class="sr-btn sr-btn--primary" href="{{ search_url }}">{{ 'Find a place to stay'|t }}</a>
+      {% endif %}
+    </div>
+  {% endfor %}
+
+  <div class="sr-mybookings__list">
+    {% set upcoming_shown = 0 %}
+    {% for b in bookings %}
+      {% if b.tab == 'upcoming' %}{% set upcoming_shown = upcoming_shown + 1 %}{% endif %}
+      <article class="sr-booking-card" data-tab="{{ b.tab }}" data-booking="{{ b.nid }}"{{ b.tab != 'upcoming' or upcoming_shown > 10 ? ' hidden' }}>
+        <div class="sr-booking-card__media">
+          {% if b.image_url %}
+            <img src="{{ b.image_url }}" alt="{{ b.property_title }}" loading="lazy">
+          {% else %}
+            <div class="sr-booking-card__placeholder" aria-hidden="true"></div>
+          {% endif %}
+        </div>
+
+        <div class="sr-booking-card__body">
+          <div class="sr-booking-card__head">
+            <h4 class="sr-booking-card__title">
+              {% if b.property_url %}<a href="{{ b.property_url }}">{{ b.property_title }}</a>{% else %}{{ b.property_title }}{% endif %}
+            </h4>
+            <span class="sr-badge sr-badge--{{ b.tone }}">{{ b.status_label }}</span>
+          </div>
+          {% if b.location %}<p class="sr-booking-card__location">{{ b.location }}</p>{% endif %}
+
+          <dl class="sr-booking-card__facts">
+            <div>
+              <dt>{{ 'Dates'|t }}</dt>
+              <dd>{{ b.check_in }}{% if b.check_out %} {{ 'to'|t }} {{ b.check_out }}{% endif %}</dd>
+            </div>
+            <div>
+              <dt>{{ 'Booking ID'|t }}</dt>
+              <dd>{{ b.id }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'Stay'|t }}</dt>
+              <dd>{% if b.nights %}{{ b.nights }} {{ b.nights == 1 ? 'night'|t : 'nights'|t }}, {% endif %}{{ b.guests }}</dd>
+            </div>
+          </dl>
+
+          {% if b.free_cancel_until %}
+            <p class="sr-booking-card__notice">{{ 'Free cancellation until @date'|t({'@date': b.free_cancel_until}) }}</p>
+          {% endif %}
+        </div>
+
+        <div class="sr-booking-card__side">
+          {% if b.tab == 'cancelled' %}
+            <s class="sr-booking-card__amount sr-booking-card__amount--cancelled"><span class="visually-hidden">{{ 'Cancelled price'|t }} </span>{{ b.price }}</s>
+          {% else %}
+            <span class="sr-booking-card__amount">{{ b.price }}</span>
+          {% endif %}
+          <div class="sr-booking-card__actions">
+            <button type="button" class="sr-btn sr-btn--ghost" data-sr-detail aria-haspopup="dialog">{{ 'View details'|t }}</button>
+            {# Customers pay and cancel from the details popup instead. #}
+            {% if is_admin and (b.pay_url or b.cancel_url or b.edit_url or b.property_url) %}
+              <details class="sr-manage">
+                <summary class="sr-btn sr-btn--primary">{{ 'Approve'|t }}</summary>
+                <ul class="sr-manage__menu">
+                  {% if b.pay_url %}<li><a href="{{ b.pay_url }}">{{ 'Pay now'|t }}</a></li>{% endif %}
+                  {% if b.edit_url %}<li><a href="{{ b.edit_url }}">{{ 'Edit booking'|t }}</a></li>{% endif %}
+                  {% if b.property_url %}<li><a href="{{ b.property_url }}">{{ b.tab == 'upcoming' ? 'View property'|t : 'Book again'|t }}</a></li>{% endif %}
+                  {% if b.cancel_url %}<li><a class="sr-manage__danger" href="{{ b.cancel_url }}" data-sr-cancel>{{ 'Cancel booking'|t }}</a></li>{% endif %}
+                </ul>
+              </details>
+            {% endif %}
+          </div>
+        </div>
+
+        {# Copied into the details popup by sr_customer_bookings.js: the
+           header and actions parts go into the popup header and footer. #}
+        <template class="sr-booking-card__detail">
+          <div data-sr-detail-part="header" class="sr-detail__header">
+            {% if b.image_url %}<img src="{{ b.image_url }}" alt="" class="sr-detail__thumb">{% endif %}
+            <div class="sr-detail__heading">
+              <h5 class="modal-title" id="sr-booking-detail-title">{{ b.property_title }}</h5>
+              <p class="sr-detail__location">{% if b.location %}{{ b.location }} &middot; {% endif %}<span class="sr-badge sr-badge--{{ b.tone }}">{{ b.status_label }}</span></p>
+            </div>
+          </div>
+
+          <div data-sr-detail-part="body">
+            <div class="sr-detail__dates">
+              <div>
+                <span class="sr-detail__label">{{ 'Check-in'|t }}</span>
+                <strong>{{ b.check_in }}</strong>
+              </div>
+              <div>
+                <span class="sr-detail__label">{{ 'Check-out'|t }}</span>
+                <strong>{{ b.check_out }}</strong>
+              </div>
+              <div>
+                <span class="sr-detail__label">{{ 'Stay'|t }}</span>
+                <strong>{% if b.nights %}{{ b.nights }} {{ b.nights == 1 ? 'night'|t : 'nights'|t }}, {% endif %}{{ b.guests }}{% if b.rooms %}, {{ b.rooms }} {{ b.rooms == 1 ? 'room'|t : 'rooms'|t }}{% endif %}</strong>
+              </div>
+            </div>
+
+            <div class="sr-detail__refs">
+              <div>
+                <span class="sr-detail__label">{{ 'Booking ID'|t }}</span>
+                <span class="sr-detail__ref">{{ b.id }}<button type="button" class="sr-detail__copy" data-sr-copy="{{ b.id }}" aria-label="{{ 'Copy booking ID'|t }}"><i class="bi bi-clipboard" aria-hidden="true"></i></button></span>
+              </div>
+              {% if b.confirmation_no %}
+                <div>
+                  <span class="sr-detail__label">{{ 'Confirmation number'|t }}</span>
+                  <span class="sr-detail__ref">{{ b.confirmation_no }}<button type="button" class="sr-detail__copy" data-sr-copy="{{ b.confirmation_no }}" aria-label="{{ 'Copy confirmation number'|t }}"><i class="bi bi-clipboard" aria-hidden="true"></i></button></span>
+                </div>
+              {% endif %}
+            </div>
+
+            <div class="sr-detail__panels">
+              <section class="sr-detail__panel">
+                <h6>{{ 'Price details'|t }}</h6>
+                <p class="sr-detail__total">
+                  {% if b.tab == 'cancelled' %}<s>{{ b.price }}</s>{% else %}{{ b.price }}{% endif %}
+                </p>
+                <dl>
+                  {% if b.booked_on %}<dt>{{ 'Booked on'|t }}</dt><dd>{{ b.booked_on }}</dd>{% endif %}
+                </dl>
+              </section>
+
+              <section class="sr-detail__panel">
+                <h6>{{ 'Guest details'|t }}</h6>
+                <ul class="sr-detail__contact">
+                  <li><i class="bi bi-person" aria-hidden="true"></i>{{ b.guest_name }}</li>
+                  <li><i class="bi bi-envelope" aria-hidden="true"></i>{{ b.email }}</li>
+                  {% if b.phone %}<li><i class="bi bi-telephone" aria-hidden="true"></i>{{ b.phone }}</li>{% endif %}
+                </ul>
+                {% if b.remarks %}
+                  <p class="sr-detail__remarks"><span class="sr-detail__label">{{ 'Special requests'|t }}</span>{{ b.remarks }}</p>
+                {% endif %}
+              </section>
+            </div>
+
+            {% if b.tab == 'upcoming' and (b.policy or b.free_cancel_until) %}
+              <section class="sr-detail__policy{{ b.free_cancel_until ? ' is-free' }}">
+                <i class="bi {{ b.free_cancel_until ? 'bi-shield-check' : 'bi-info-circle' }}" aria-hidden="true"></i>
+                <div>
+                  <h6>{{ 'Cancellation policy'|t }}</h6>
+                  {% if b.free_cancel_until %}<p><strong>{{ 'Free cancellation until @date'|t({'@date': b.free_cancel_until}) }}</strong></p>{% endif %}
+                  {% if b.policy %}<p>{{ b.policy }}</p>{% endif %}
+                </div>
+              </section>
+            {% endif %}
+
+            {% if is_admin and b.ref_id %}
+              <p class="sr-detail__meta">{{ 'Property reference'|t }}: {{ b.ref_id }}</p>
+            {% endif %}
+          </div>
+
+          <div data-sr-detail-part="footer">
+            {% if b.cancel_url %}<a class="sr-btn sr-btn--danger" href="{{ b.cancel_url }}" data-sr-cancel>{{ 'Cancel booking'|t }}</a>{% endif %}
+            {% if b.edit_url %}<a class="sr-btn sr-btn--ghost" href="{{ b.edit_url }}">{{ 'Edit booking'|t }}</a>{% endif %}
+            {% if b.pay_url %}<a class="sr-btn sr-btn--primary" href="{{ b.pay_url }}">{{ 'Pay now'|t }}</a>{% endif %}
+            <button type="button" class="sr-btn sr-btn--ghost" data-bs-dismiss="modal">{{ 'Close'|t }}</button>
+          </div>
+        </template>
+      </article>
+    {% endfor %}
+  </div>
+
+  <div class="modal fade sr-detail-modal" id="sr-booking-detail-modal" tabindex="-1" aria-labelledby="sr-booking-detail-title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="sr-detail__header-slot"></div>
+          <button type="button" class="sr-detail__close" data-bs-dismiss="modal" aria-label="{{ 'Close'|t }}"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        </div>
+        <div class="modal-body"></div>
+        <div class="modal-footer"></div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="sr-mybookings__pager" aria-label="{{ 'Bookings pages'|t }}" hidden></nav>
+</div>

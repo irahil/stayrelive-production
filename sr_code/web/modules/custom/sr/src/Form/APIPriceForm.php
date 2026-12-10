@@ -139,7 +139,9 @@ class APIPriceForm extends FormBase {
           $row_booking_param['rg_price'] = $price;
           $row_booking_param['rg_currency'] = $currency;
           $row_booking_param['rg_cancellation'] = $cancellation_text;
+          $row_booking_param['rg_free_cancel_until'] = (string) ($quote['free_cancel_until'] ?? '');
           $row_booking_param['rg_room_selection'] = json_encode($quote['room_selection']);
+          $row_booking_param['rg_room_name'] = $product['name'] ?? '';
         }
         $link = Url::fromRoute('sr.booking', array_map('urlencode', $row_booking_param), ['absolute' => TRUE])->toString();
 
@@ -216,7 +218,7 @@ class APIPriceForm extends FormBase {
    * Total price and cancellation policy for booking a room type across
    * all rooms a party needs.
    *
-   * RateGain's getproducts response returns one rate quote per room per
+   * RateGain's availability response returns one rate quote per room per
    * rate plan, flattened into a single array — every entry is priced for
    * exactly one room, not the whole party. Quotes are grouped by rateCode
    * (not boardCode — two rateCodes, e.g. non-refundable vs flexible, can
@@ -231,7 +233,7 @@ class APIPriceForm extends FormBase {
    */
   private function calculateRoomTypeQuote(array $rates, int $rooms_needed, string $room_type_code = '', int $nights = 1) {
     if (empty($rates) || $rooms_needed < 1) {
-      return ['total' => '', 'cancellation' => '', 'room_selection' => [], 'needs_confirmation' => false];
+      return ['total' => '', 'cancellation' => '', 'free_cancel_until' => null, 'room_selection' => [], 'needs_confirmation' => false];
     }
 
     $plans = [];
@@ -263,7 +265,7 @@ class APIPriceForm extends FormBase {
     }
 
     if ($best_total === null) {
-      return ['total' => '', 'cancellation' => '', 'room_selection' => [], 'needs_confirmation' => false];
+      return ['total' => '', 'cancellation' => '', 'free_cancel_until' => null, 'room_selection' => [], 'needs_confirmation' => false];
     }
 
     // All chosen entries share one rateCode, so their cancellation terms
@@ -299,7 +301,7 @@ class APIPriceForm extends FormBase {
       }
     }
 
-    return ['total' => $best_total, 'cancellation' => $cancellation, 'room_selection' => $room_selection, 'needs_confirmation' => $needs_confirmation];
+    return ['total' => $best_total, 'cancellation' => $cancellation, 'free_cancel_until' => \Drupal\sr\Rategain::freeCancellationDeadline($policies), 'room_selection' => $room_selection, 'needs_confirmation' => $needs_confirmation];
   }
 
   /**
@@ -317,8 +319,17 @@ class APIPriceForm extends FormBase {
       return '';
     }
 
+    // A tier's 'from' can be null — observed live meaning "applies
+    // immediately, no explicit start" — with its actual expiry carried in
+    // 'toDate' instead. strtotime(null ?? '') === FALSE, so treating a
+    // null 'from' as unparseable (and skipping the tier) silently dropped
+    // legitimate $0 tiers and any penalty tier that followed them,
+    // producing an unqualified "Free cancellation" even when a real
+    // penalty applies later.
     usort($policies, function ($a, $b) {
-      return strtotime($a['from'] ?? 'now') <=> strtotime($b['from'] ?? 'now');
+      $from_a = !empty($a['from']) ? strtotime($a['from']) : -PHP_INT_MAX;
+      $from_b = !empty($b['from']) ? strtotime($b['from']) : -PHP_INT_MAX;
+      return $from_a <=> $from_b;
     });
 
     $now = \Drupal::time()->getRequestTime();
@@ -326,14 +337,13 @@ class APIPriceForm extends FormBase {
     $next_tier = null;
 
     foreach ($policies as $tier) {
-      $from = strtotime($tier['from'] ?? '');
-      if ($from === false) {
-        continue;
-      }
-      if ($from <= $now) {
+      $from = !empty($tier['from']) ? strtotime($tier['from']) : null;
+      $to   = !empty($tier['toDate']) ? strtotime($tier['toDate']) : null;
+
+      if (($from === null || $from <= $now) && ($to === null || $to >= $now)) {
         $current_tier = $tier;
       }
-      elseif ($next_tier === null) {
+      elseif ($from !== null && $from > $now && $next_tier === null) {
         $next_tier = $tier;
       }
     }
@@ -343,6 +353,12 @@ class APIPriceForm extends FormBase {
     }
 
     $current_amount = (float) ($current_tier['amount'] ?? 0) * $rooms_needed;
+
+    if ($current_amount < 0.01) {
+      $free_until_raw = $next_tier['from'] ?? $current_tier['toDate'] ?? null;
+      return $free_until_raw ? 'Free cancellation until ' . date('M j', strtotime($free_until_raw)) : 'Free cancellation';
+    }
+
     $is_full_penalty = $total_price > 0 && abs($current_amount - $total_price) < 0.01;
 
     if ($is_full_penalty && $next_tier === null) {

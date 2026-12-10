@@ -22,10 +22,7 @@
                      {{ form.date }}
                      <span class="icon-checkout"><i class="fa-solid fa-magnifying-glass-location"></i></span>
                   </div>
-                  <div class="search-room">
-                     <span class="icon-room"><i class="fa-solid fa-bed" title="Rooms"></i></span>
-                     {{ form.rooms }}
-                  </div>
+                  {{ form.rooms }}
                   <div class="add-adults">
                      <a heaf="#" class="occupants-minus" onclick="fn_occupants('adult', '-');return false;">-</a>
                      <span class="icon-adult"><i class="fa-solid fa-person" title="Adults"></i></span>
@@ -57,7 +54,7 @@
                </li>
                <li class="nav-item dropdown me-0">
                   <a href="#" class="filter-sort" role="button" data-bs-toggle="dropdown" aria-expanded="false" data-bs-auto-close="outside"><i class="fa-solid fa-arrow-down-1-9"></i> Sort By</a>
-                  <div class="dropdown-menu dropdown-animation dropdown-menu-end dropdown-menu-size-md shadow-lg p-0">
+                  <div class="dropdown-menu dropdown-animation dropdown-menu-end dropdown-menu-size-md p-0 sr-sort-menu">
                      <div class="fieldset__wrapper"> {{ form.sort }} </div>
                   </div>
                </li>
@@ -103,24 +100,20 @@
       </div>
    </div>
 </section>
-<div class="modal fade" id="mapmodal" tabindex="-1" aria-labelledby="mapmodalLabel" aria-hidden="true">
-   <div class="modal-dialog modal-dialog-centered modal-lg">
+<div class="modal fade sr-filter-modal" id="mapmodal" tabindex="-1" aria-labelledby="mapmodalLabel" aria-hidden="true">
+   <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
       <div class="modal-content">
          <div class="modal-header">
             <h3 class="modal-title" id="mapmodalLabel">Search Filters</h3>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            <button type="button" class="sr-filter-modal__close" data-bs-dismiss="modal" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
          </div>
          <div class="modal-body">
             <div class="row filter-room">
+               <h6 class="sr-filter-modal__heading">Price per night</h6>
                <div class="col-lg-9">
                   <div class="row col-12">
                      <div class="container">
-                        <div class="slider-track"></div>
-                        <input type="range" min="100" max="5000" value="100" id="slider-1">
-                        <input type="range" min="100" max="5000" value="5000" id="slider-2">
-                        <div class="values">
-                           From $100 To $5000
-                        </div>
+                        {{ form.price_slider }}
                      </div>
                   </div>
                </div>
@@ -133,7 +126,7 @@
                {{ form.property_type_list }}
             </div>
          </div>
-         <div class="modal-footer sticky-bottom d-flex justify-content-center">
+         <div class="modal-footer">
             {{ form.actions.reset }}
             {{ form.actions.submit }}
          </div>

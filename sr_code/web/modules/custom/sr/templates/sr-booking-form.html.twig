@@ -2,16 +2,18 @@
    <div class="container">
       <div class="row">
          <div class="col-sm-9">
-         <h3>Request to book</h3>
+         {% set booking_page_title = form['#property_source'] == 'rategain' ? 'Booking Confirmation' : 'Request to book' %}
+         <h3>{{ booking_page_title }}</h3>
          </div>
-         <div class="col-sm-3"><img src="{{ base_path }}themes/srdesign/assets/images/others/book.svg" class="mb-n4" alt="Request to book" /></div>
+         <div class="col-sm-3"><img src="{{ base_path }}themes/srdesign/assets/images/others/book.svg" class="mb-n4" alt="{{ booking_page_title }}" /></div>
       </div>
    </div>
 </div>
-<div class="container">
-   <div class="row">
-      <div class="col-sm-8 guest-info">
+<div class="container booking-page">
+   <div class="row booking-shell">
+      <div class="col-lg-8 guest-info">
          <h3>Guest Details</h3>
+         <p class="guest-required-note">Fields marked with <span class="form-required-mark">*</span> are required.</p>
          {{ form.form_build_id }}
          {{ form.form_token }}
          {{ form.form_id }}
@@ -19,6 +21,7 @@
          {{ form.booking.rg_price }}
          {{ form.booking.rg_currency }}
          {{ form.booking.rg_room_selection }}
+         <div class="guest-fields-grid">
          {{ form.booking.name }}
          {{ form.booking.email }}
          {{ form.booking.phone_code }}
@@ -26,34 +29,231 @@
          {% if form.booking.address_line1 is defined %}
          {{ form.booking.address_line1 }}
          {{ form.booking.address_city }}
-         {{ form.booking.address_state_code }}
-         {{ form.booking.address_country_code }}
-         {{ form.booking.address_postal_code }}
+         <div class="guest-fields-row-3">
+            {{ form.booking.address_state_code }}
+            {{ form.booking.address_country_code }}
+            {{ form.booking.address_postal_code }}
+         </div>
          {% endif %}
          {{ form.booking.adults }}
          {{ form.booking.kids }}
-         {{ form.booking.remarks }}
-         {{ form.booking.date_range }}
-         {{ form.booking.actions.submit }}
-      </div>
-      <div class="col-sm-4 booking-info">
-         <div class="apartment-info">
-            <a href="{{ form.property_summary.url }}">
-               <p class="apt-photo">{{ form.property_summary.image }}</p>
-               <p class="apt-location">{{ form.property_summary.address }}</p>
-            </a>
-            <p class="apt-details">{{ form.property_summary.bedrooms }} Bedrooms & {{ form.property_summary.bathrooms }} Bathroom</p>
-            <p class="apt-details">Adults : {{form.booking.occupants_markup.adults }} | Kids : {{form.booking.occupants_markup.kids }}{{ form.booking.occupants_markup.child_age }}</p>
-            <div class="apt-details">
-               <div class="date-from-box">From : {{ form.booking.dates_markup.from }} To : {{ form.booking.dates_markup.to }}</div>
+         {% if form.booking.kids_age_markup['#markup'] %}
+         <p class="kids-age-note">{{ form.booking.kids_age_markup }}</p>
+         {% endif %}
+         <div class="guest-field-full">
+            {{ form.booking.remarks }}
+            <div class="guest-field-help">
+               <p class="booking-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Any special request is subject to property confirmation.</p>
+               <span class="sr-char-counter" aria-live="polite">0/500</span>
             </div>
-            <p class="apt-details">{{ form.booking.price_markup.currency }} {{ form.booking.price_markup.final_price }} for total number of {{ form.booking.price_markup.days }} day(s).</p>
+         </div>
+         </div>
+         {{ form.booking.date_range }}
+         <div class="terms-agree-row">
+            {{ form.booking.terms_agree }} {{ form.booking.terms_link }}
+         </div>
+         <div class="guest-form-footer">
+            <a href="{{ form.property_summary.url }}" class="guest-back-link" data-sr-back><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back</a>
+            <p class="guest-secure-note"><i class="fa-solid fa-lock" aria-hidden="true"></i> Your information is secure and will only be used for this booking.</p>
+         </div>
+      </div>
+      <div class="col-lg-4 booking-info">
+         <div class="apartment-info booking-summary-card">
+            <p class="apt-photo">{{ form.property_summary.image }}</p>
+            <p class="apt-details apt-name"><strong>{{ form.property_summary.name }}</strong></p>
+            <ul class="apt-facts">
+               <li><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <span>{{ form.property_summary.address }}</span></li>
+               {% if form.property_summary.room_name['#plain_text'] %}
+               <li><i class="fa-solid fa-bed" aria-hidden="true"></i> <span>{{ form.property_summary.room_name }}</span></li>
+               {% endif %}
+               {% if form['#property_source'] != 'rategain' %}
+               <li><i class="fa-solid fa-house" aria-hidden="true"></i> <span>{{ form.property_summary.bedrooms }} Bedrooms &amp; {{ form.property_summary.bathrooms }} Bathroom</span></li>
+               {% endif %}
+               <li><i class="fa-solid fa-user-group" aria-hidden="true"></i> <span>{{ form.booking.occupants_markup.adults }} adults · {{ form.booking.occupants_markup.kids }} kids{{ form.booking.occupants_markup.child_age }}</span></li>
+               {% if form.booking.occupants_markup.rooms['#markup'] %}
+               <li><i class="fa-solid fa-door-open" aria-hidden="true"></i> <span>{{ form.booking.occupants_markup.rooms }}</span></li>
+               {% endif %}
+               <li><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> <span>{{ form.booking.dates_markup.range }}<br>{{ form.booking.price_markup.days }} night(s)</span></li>
+            </ul>
+            <div class="apt-price-breakdown">
+               <p class="apt-details apt-price-line">
+                  <span>{{ form.booking.price_markup.currency }} {{ form.booking.price_markup.price }} x {{ form.booking.price_markup.days }} night(s)</span>
+                  <span>{{ form.booking.price_markup.currency }} {{ form.booking.price_markup.price_for_days }}</span>
+               </p>
+               {% if form.booking.price_markup.tax['#markup'] %}
+               <p class="apt-details apt-price-line">
+                  <span>Taxes</span>
+                  <span>{{ form.booking.price_markup.currency }} {{ form.booking.price_markup.tax }}</span>
+               </p>
+               {% endif %}
+               {% if form.booking.price_markup.fee['#markup'] %}
+               <p class="apt-details apt-price-line">
+                  <span>Fees</span>
+                  <span>{{ form.booking.price_markup.currency }} {{ form.booking.price_markup.fee }}</span>
+               </p>
+               {% endif %}
+               {% if form.booking.price_markup.deposit['#markup'] %}
+               <p class="apt-details apt-price-line">
+                  <span>Deposit</span>
+                  <span>{{ form.booking.price_markup.currency }} {{ form.booking.price_markup.deposit }}</span>
+               </p>
+               {% endif %}
+               <p class="apt-details apt-price-line apt-price-total">
+                  <span>Total</span>
+                  <span>{{ form.booking.price_markup.currency }} {{ form.booking.price_markup.final_price }}</span>
+               </p>
+            </div>
             {% if form.booking.cancellation_markup['#markup'] %}
-            <p class="apt-details apt-cancellation{{ 'Non-refundable' in form.booking.cancellation_markup['#markup'] ? ' apt-cancellation--strict' : '' }}">
-               <i class="fa-solid fa-calendar-xmark"></i> {{ form.booking.cancellation_markup }}
+            {% set apt_cancel_text = form.booking.cancellation_markup['#markup'] %}
+            <p class="apt-details apt-cancellation{{ 'Non-refundable' in apt_cancel_text ? ' apt-cancellation--strict' : ('Free cancellation' in apt_cancel_text ? ' apt-cancellation--free' : '') }}">
+               <i class="fa-solid fa-{{ 'Free cancellation' in apt_cancel_text ? 'shield-halved' : 'calendar-xmark' }}" aria-hidden="true"></i> {{ form.booking.cancellation_markup }}
+            </p>
+            {% endif %}
+            {% if form.booking.comments_markup['#markup'] %}
+            <p class="apt-details apt-rate-comments">
+               <i class="fa-solid fa-circle-info"></i> {{ form.booking.comments_markup }}
             </p>
             {% endif %}
          </div>
+         <div class="booking-summary-actions">
+            {{ form.booking.actions.submit }}
+            {{ form.booking.actions.pay_later_notice }}
+         </div>
+      </div>
+   </div>
+</div>
+
+<div id="sr-terms-modal" class="sr-modal-overlay" hidden>
+   <div class="sr-modal-box" role="dialog" aria-modal="true" aria-labelledby="sr-terms-modal-title">
+      <div class="sr-modal-header">
+         <div>
+            <h2 id="sr-terms-modal-title" class="sr-modal-title">Terms &amp; Conditions</h2>
+            <p class="sr-modal-subtitle">Booking Terms for Stays with StayRelive · Last updated: September 2026</p>
+         </div>
+         <button type="button" class="sr-modal-close" id="sr-terms-modal-close" aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+      </div>
+      <div class="sr-modal-content">
+         <p>These Terms &amp; Conditions (&ldquo;Terms&rdquo;) govern every room and apartment booking made with StayRelive (&ldquo;StayRelive&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;, &ldquo;our&rdquo;). By confirming a reservation, making payment, or occupying a StayRelive property, you (&ldquo;Guest&rdquo;, &ldquo;you&rdquo;) agree to be bound by these Terms.</p>
+
+         <h3>1. Booking Confirmation</h3>
+         <p><strong>1.1</strong> This booking confirmation voucher issued by StayRelive serves as proof of your confirmed accommodation reservation and must be presented upon arrival if requested by the property host or management.</p>
+         <p><strong>1.2</strong> Guests are requested to carefully review all booking details including property name, stay dates, occupancy, apartment type, and guest names. Any discrepancies must be reported to StayRelive immediately prior to arrival.</p>
+         <p><strong>1.3</strong> All reservations remain subject to final supplier/property owner operational confirmation until the final confirmation voucher is issued.</p>
+
+         <h3>2. Role of StayRelive &amp; Source of Inventory</h3>
+         <p><strong>2.1</strong> StayRelive acts as a booking intermediary and facilitator, sourcing and offering accommodation inventory from independent third-party property owners, operators, and hospitality partners (each, a &ldquo;Supplier&rdquo;). Unless expressly stated otherwise in the booking confirmation, StayRelive does not own, operate, or manage the properties listed on its platform.</p>
+         <p><strong>2.2</strong> For commercial and contractual reasons, the identity of the Supplier may not be disclosed to the Guest prior to or during the stay. The booking confirmation voucher issued by StayRelive constitutes valid proof of a confirmed reservation regardless of the identity of the underlying Supplier.</p>
+         <p><strong>2.3</strong> By making a booking, the Guest acknowledges that the accommodation itself is provided by the Supplier, and that the Supplier is solely responsible for the condition, safety, standard, and quality of the property and any services provided on-site.</p>
+         <p><strong>2.4</strong> StayRelive&rsquo;s role is limited to facilitating the booking, processing payment, and providing guest support. StayRelive shall not be liable for any act, omission, negligence, misrepresentation, or default on the part of the Supplier, including but not limited to property condition, service quality, or failure to honour a reservation, except to the extent such liability arises directly from StayRelive&rsquo;s own gross negligence or wilful misconduct.</p>
+         <p><strong>2.5</strong> Where a dispute or complaint relates to the property or Supplier rather than the booking process itself, StayRelive will use reasonable efforts to liaise with the Supplier on the Guest&rsquo;s behalf, but does not guarantee a particular outcome or resolution.</p>
+
+         <h3>3. Payments &amp; Security Deposit</h3>
+         <p><strong>3.1</strong> Full payment, including accommodation charges, applicable taxes, service fees, and security deposit (if applicable), must be received within the agreed payment timelines to secure the reservation.</p>
+         <p><strong>3.2</strong> A refundable security deposit may be required prior to check-in. The amount and payment terms will be specified in the booking confirmation.</p>
+         <p><strong>3.3</strong> The security deposit may be partially or fully withheld in the event of:</p>
+         <ul>
+            <li>Damage to the property, furniture, fixtures, or equipment</li>
+            <li>Missing items, keys, access cards, or remotes</li>
+            <li>Excessive cleaning requirements</li>
+            <li>Smoking inside non-smoking properties</li>
+            <li>Violation of property or community rules</li>
+            <li>Unpaid incidental or additional charges</li>
+         </ul>
+         <p><strong>3.4</strong> Any additional damages or charges exceeding the security deposit amount shall remain payable by the guest.</p>
+         <p><strong>3.5</strong> Refund of the security deposit, where applicable, shall be processed after property inspection and subject to supplier/property approval timelines.</p>
+
+         <h3>4. Check-In &amp; Check-Out</h3>
+         <p><strong>4.1</strong> Standard check-in and check-out timings will be specified in the booking confirmation voucher.</p>
+         <p><strong>4.2</strong> Early check-in or late check-out requests are subject to prior written approval and availability and may incur additional charges.</p>
+         <p><strong>4.3</strong> Guests are required to inspect the property upon arrival and report any damages, missing items, or maintenance concerns within 24 hours of check-in.</p>
+         <p><strong>4.4</strong> Guests must vacate the property on or before the confirmed check-out time unless a written extension has been approved by StayRelive.</p>
+
+         <h3>5. Occupancy &amp; Visitors</h3>
+         <p><strong>5.1</strong> Only registered guests listed in the booking confirmation are permitted to occupy the property.</p>
+         <p><strong>5.2</strong> Occupancy must not exceed the approved sleeping capacity of the property.</p>
+         <p><strong>5.3</strong> Visitors may be restricted or prohibited depending on building regulations, security protocols, or property owner policies.</p>
+         <p><strong>5.4</strong> Guests are responsible for the conduct and behaviour of all visitors associated with their stay.</p>
+         <p><strong>5.5</strong> Minors must remain under adult supervision at all times.</p>
+
+         <h3>6. Guest Conduct &amp; Property Rules</h3>
+         <p><strong>6.1</strong> The property is intended solely for residential accommodation purposes.</p>
+         <p><strong>6.2</strong> Parties, events, gatherings, commercial activities, media production, excessive noise, or unlawful activities are strictly prohibited.</p>
+         <p><strong>6.3</strong> Guests must comply with all local laws, property regulations, building/community rules, and security procedures applicable during their stay.</p>
+         <p><strong>6.4</strong> Quiet hours must be respected, particularly between 10:00 PM and 8:00 AM.</p>
+         <p><strong>6.5</strong> Smoking, vaping, shisha, candles, incense, or any open flame activity is prohibited unless explicitly permitted by the property owner.</p>
+         <p><strong>6.6</strong> Pets are not permitted unless specifically approved in writing prior to arrival.</p>
+         <p><strong>6.7</strong> Shoes are not permitted inside the Apartment unless otherwise specified by the property owner. Guests are requested to respect all house-specific rules communicated prior to arrival.</p>
+         <p><strong>6.8</strong> Guests shall not:</p>
+         <ul>
+            <li>Sublet or assign the property to any third party</li>
+            <li>Make alterations to the property</li>
+            <li>Remove furniture, fixtures, or equipment</li>
+            <li>Store hazardous, flammable, or illegal materials within the property</li>
+         </ul>
+         <p><strong>6.9</strong> Guests must dispose of waste responsibly and follow local recycling and garbage disposal guidelines.</p>
+         <p><strong>6.10</strong> Guests and visitors must behave respectfully toward neighbours, building staff, and surrounding residents at all times.</p>
+
+         <h3>7. Damages, Maintenance &amp; Property Access</h3>
+         <p><strong>7.1</strong> Guests are responsible for maintaining the property in good condition during their stay.</p>
+         <p><strong>7.2</strong> Any damages caused by guests or their visitors must be reported immediately and shall be chargeable to the guest.</p>
+         <p><strong>7.3</strong> StayRelive, the property owner, or authorized maintenance personnel may access the property when reasonably required for maintenance, inspection, emergency, housekeeping, or operational purposes.</p>
+         <p><strong>7.4</strong> Guests are responsible for securing the property during their stay, including locking doors and windows when leaving the premises.</p>
+
+         <h3>8. Housekeeping, Utilities &amp; Amenities</h3>
+         <p><strong>8.1</strong> Housekeeping frequency and included services shall be provided as per the booking confirmation.</p>
+         <p><strong>8.2</strong> Utility usage, internet, heating, and other amenities are provided based on the individual property offering and local operational limitations.</p>
+         <p><strong>8.3</strong> Community facilities such as pools, gyms, spas, parking areas, or shared amenities are subject to building regulations, operating hours, maintenance schedules, and availability.</p>
+         <p><strong>8.4</strong> StayRelive shall not be responsible for temporary interruptions to utilities, internet, heating, elevators, or community facilities caused by maintenance, technical issues, weather conditions, supplier limitations, or circumstances beyond reasonable control.</p>
+
+         <h3>9. Reservation Changes, Extensions &amp; Cancellations</h3>
+         <p><strong>9.1</strong> Any amendment, extension, shortening, transfer, or modification of the reservation is subject to written approval by StayRelive and availability.</p>
+         <p><strong>9.2</strong> Unless otherwise specified in writing at the time of booking, confirmed reservations are non-refundable and non-transferable.</p>
+         <p><strong>9.3</strong> In the event of an early departure or unused nights, no refund shall apply unless agreed otherwise in writing.</p>
+         <p><strong>9.4</strong> Reservation extensions are subject to availability and revised rates may apply.</p>
+         <p><strong>9.5</strong> StayRelive reserves the right to cancel or modify a reservation in exceptional circumstances beyond its control, including but not limited to:</p>
+         <ul>
+            <li>Property withdrawal by owner</li>
+            <li>Safety concerns</li>
+            <li>Utility failure</li>
+            <li>Government restrictions</li>
+            <li>Force majeure events</li>
+         </ul>
+         <p>In such cases, StayRelive will make reasonable efforts to provide a comparable alternative accommodation or refund the unused accommodation amount where applicable.</p>
+
+         <h3>10. Liability &amp; Insurance</h3>
+         <p><strong>10.1</strong> Guests are responsible for their personal belongings and valuables during the stay.</p>
+         <p><strong>10.2</strong> StayRelive and the property owner shall not be liable for:</p>
+         <ul>
+            <li>Loss, theft, or damage to personal belongings</li>
+            <li>Accidents, injuries, illness, or death occurring during the stay</li>
+            <li>Interruptions to services or amenities beyond reasonable control</li>
+         </ul>
+         <p><strong>10.3</strong> Guests are strongly advised to obtain appropriate travel and medical insurance coverage for their stay.</p>
+         <p><strong>10.4</strong> Guests use all property facilities and amenities at their own risk.</p>
+
+         <h3>11. Force Majeure</h3>
+         <p><strong>11.1</strong> StayRelive shall not be liable for delays, disruptions, cancellations, restricted access, or operational limitations caused by events beyond reasonable control, including but not limited to:</p>
+         <ul>
+            <li>Severe weather or snowfall</li>
+            <li>Road closures</li>
+            <li>Transportation disruptions</li>
+            <li>Government restrictions</li>
+            <li>Security lockdowns</li>
+            <li>Utility failures</li>
+            <li>Natural disasters</li>
+            <li>Civil unrest</li>
+            <li>Force majeure events</li>
+         </ul>
+         <p><strong>11.2</strong> During periods of major public events, festivals, or high-security occasions, local authorities may implement heightened security procedures, restricted zones, identity verification checks, and controlled access measures. Guests are responsible for carrying valid identification and complying with all local security requirements throughout their stay.</p>
+
+         <h3>12. Governing Law</h3>
+         <p><strong>12.1</strong> These Terms &amp; Conditions shall be governed by and interpreted in accordance with the laws of the United Arab Emirates.</p>
+         <p><strong>12.2</strong> Any dispute, claim, or matter arising out of or in connection with the reservation, accommodation, or these Terms &amp; Conditions shall first be attempted to be resolved amicably between the parties.</p>
+         <p><strong>12.3</strong> Failing amicable resolution, the dispute shall be subject to the exclusive jurisdiction of the competent courts of Dubai, United Arab Emirates.</p>
+
+         <h3>13. Acceptance of Terms</h3>
+         <p><strong>13.1</strong> By confirming the reservation, making payment, or occupying the property, the guest acknowledges and agrees to these Terms &amp; Conditions.</p>
+         <p><strong>13.2</strong> StayRelive reserves the right to update or amend these Terms &amp; Conditions where reasonably required for operational, legal, or supplier-related purposes.</p>
       </div>
    </div>
 </div>

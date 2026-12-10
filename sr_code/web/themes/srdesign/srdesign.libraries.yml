@@ -1,5 +1,5 @@
 srdesign:
-  version: 1.x
+  version: 1.8
   css:
     theme:
       assets/css/style.css: {}
@@ -14,9 +14,11 @@ srdesign:
     assets/vendor/glightbox/js/glightbox.js: {}
     assets/vendor/flatpickr/js/flatpickr.min.js: {}
     assets/vendor/choices/js/choices.min.js: {}
+    assets/vendor/sticky-js/sticky.min.js: {}
     assets/js/functions.js: {}
     assets/js/lib.js: {}
     assets/js/home.js: {}
+    assets/js/page-transition.js: {}
     assets/js/slick.min.js: {}
     https://code.jquery.com/ui/1.13.0/jquery-ui.min.js: {}
   dependencies:

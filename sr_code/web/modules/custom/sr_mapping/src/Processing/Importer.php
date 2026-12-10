@@ -6,8 +6,13 @@ use Drupal\taxonomy\Entity\Term;
 use Drupal\paragraphs\Entity\Paragraph;
 use Drupal\node\Entity\Node;
 use Drupal\path_alias\Entity\PathAlias;
+use Drupal\Component\Utility\Xss;
 
 class Importer {
+    // Tags kept in Blueground descriptions, which arrive as HTML. Everything
+    // else (scripts, images, links, event attributes) is removed before saving.
+    const DESCRIPTION_TAGS = ['p', 'br', 'b', 'strong', 'em', 'i', 'u', 'ul', 'ol', 'li', 'h2', 'h3', 'h4', 'h5', 'h6'];
+
     public static function createProperty($propertyData) {
         $nodes = \Drupal::entityTypeManager()->getStorage('node')->loadByProperties([
             'field_reference_id' => $propertyData['field_reference_id'],
@@ -21,7 +26,7 @@ class Importer {
             if ($key == "field_description") {
                 $result_para = array();
                 $current_para = $node->get("field_description")->getValue();
-                $result_para = self::createParagraph($value, $current_para);
+                $result_para = self::createParagraph($value, $current_para, $propertyData['field_property_source'] ?? '');
                 $node->set($key, $result_para);
             } else {
                 $node->set($key, $value);
@@ -46,7 +51,7 @@ class Importer {
         return $node->id();
     }
 
-    public static function createParagraph($value, $current_para) {
+    public static function createParagraph($value, $current_para, $source = '') {
         $paragraphs = [];
         if (!empty($value) && is_array($value)) {
             foreach($value as $key => $t) {
@@ -58,7 +63,16 @@ class Importer {
                         $paragraph = Paragraph::load($current_para[$key]['target_id']);
                         // Update the field.
                         $paragraph->set('field_heading', $t['heading']);
-                        $paragraph->set('field_text', $t['text']);
+                        if ($source === 'blueground') {
+                            // Without a format the text falls back to plain
+                            // text and the page shows tags such as <li>.
+                            $paragraph->set('field_text', [
+                                'value' => self::cleanText($t['text']),
+                                'format' => 'full_html',
+                            ]);
+                        } else {
+                            $paragraph->set('field_text', $t['text']);
+                        }
                     } else {
                         $paragraph = Paragraph::create([
                             'type' => 'property_description',
@@ -67,7 +81,8 @@ class Importer {
                                 "format" => ""
                             ),
                             'field_text' => array(
-                                "value" => $t['text']
+                                "value" => $source === 'blueground' ? self::cleanText($t['text']) : $t['text'],
+                                "format" => "full_html"
                             )
                         ]);
                     }
@@ -83,6 +98,13 @@ class Importer {
             }
         }
         return $paragraphs;
+    }
+
+    /**
+     * Blueground description HTML reduced to DESCRIPTION_TAGS.
+     */
+    public static function cleanText($text) {
+        return Xss::filter((string) $text, self::DESCRIPTION_TAGS);
     }
 
     public static function getTaxonomyTerms($arr_term_name, $taxonomy_machine_name) {
@@ -416,6 +438,15 @@ class Importer {
 
         if (file_exists($private_path_delete_process."tmp_current.txt")) {
             rename($private_path_delete_process."tmp_current.txt", $private_path_delete_process."current.txt");
+        }
+    }
+
+    public static function deleteProcessedFiles($private_path_to_process) {
+        $files = glob($private_path_to_process . '*'); // get all file names
+        foreach($files as $file){
+            if(is_file($file)) {
+                return unlink($file); // delete file
+            }
         }
     }
 

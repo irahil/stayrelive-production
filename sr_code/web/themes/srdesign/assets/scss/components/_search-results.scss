@@ -545,7 +545,12 @@
     }
 }
 
-.path-srsearch .header-filter {
+// .path-srsearch is the search results page; .page-node-type-property is
+// the property detail page (both Drupal-core-generated body classes) —
+// property pages embed the same PropertySearchForm search bar and need
+// the same compact-pill-then-expand-on-click behavior.
+.path-srsearch .header-filter,
+.page-node-type-property .header-filter {
     @include media-breakpoint-up(md) {
         display: block;
     }

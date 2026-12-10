@@ -51,6 +51,16 @@ class RateGainSettingsForm extends ConfigFormBase {
       ],
     ];
 
+    $form['credentials']['rategain_demand_code'] = [
+      '#type'          => 'textfield',
+      '#title'         => $this->t('Demand code'),
+      '#default_value' => $config->get('rategain_demand_code') ?? \Drupal\sr\Rategain::DEFAULT_DEMAND_CODE,
+      '#size'          => 10,
+      '#description'   => $this->t('Added to the end of every SmartDistribution URL, for example @url. RateGain assigned StayRelive the code STRB.', [
+        '@url' => \Drupal\sr\Rategain::endpoint('properties/availability/search'),
+      ]),
+    ];
+
     return parent::buildForm($form, $form_state);
   }
 
@@ -66,6 +76,8 @@ class RateGainSettingsForm extends ConfigFormBase {
     if (!empty($new_secret)) {
       $config->set('rategain_api_secret', $new_secret);
     }
+
+    $config->set('rategain_demand_code', strtolower(trim($form_state->getValue('rategain_demand_code') ?? '')));
 
     $config->save();
     parent::submitForm($form, $form_state);
