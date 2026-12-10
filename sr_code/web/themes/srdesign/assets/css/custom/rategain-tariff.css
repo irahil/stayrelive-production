@@ -42,6 +42,28 @@
 .rg-card-media-image:hover:before {
   opacity: 0.5;
 }
+/* Same full-screen icon as the main property gallery, shown on hover. */
+.rg-card-media-zoom {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  padding: 0.5rem;
+  border-radius: 0.25rem;
+  background: #212529;
+  color: #fff;
+  font-size: 1rem;
+  line-height: 1;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -50%);
+  transition: all 0.3s ease-in-out;
+  pointer-events: none;
+}
+.rg-card-media-image:hover .rg-card-media-zoom {
+  opacity: 1;
+  visibility: visible;
+}
 .rg-card-media img {
   width: 100%;
   height: 140px;

@@ -1,0 +1,197 @@
+/**
+ * @file
+ * Import summary on the propertyfile page (Claro admin theme).
+ */
+
+.pf-summary {
+  --pf-border: #d3d4d9;
+  --pf-muted: #55565b;
+  --pf-surface: #fff;
+  --pf-subtle: #f3f4f9;
+  --pf-radius: 4px;
+  display: grid;
+  gap: 1.5rem;
+  max-width: 80rem;
+}
+
+/* Header: title + status on the left, actions on the right. */
+.pf-summary__header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.pf-summary__title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  min-width: 0;
+}
+.pf-summary__label {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.pf-summary__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.pf-summary__actions .button {
+  margin: 0;
+}
+
+/* Status badges. */
+.pf-badge {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: #232429;
+  background: #e6e7ec;
+}
+.pf-badge--success { color: #0b5f2b; background: #dcf2e3; }
+.pf-badge--warning { color: #6b4500; background: #fdf0c8; }
+.pf-badge--error { color: #a51b00; background: #fde4de; }
+.pf-badge--info { color: #003ecc; background: #e1ebff; }
+.pf-badge--progress { color: #003ecc; background: #e1ebff; }
+
+/* Explanation for statuses that need one. */
+.pf-notice {
+  padding: 0.75rem 1rem;
+  border-left: 4px solid #003ecc;
+  border-radius: var(--pf-radius);
+  background: #f0f5ff;
+}
+.pf-notice--error { border-color: #d72222; background: #fff3f1; }
+.pf-notice--warning { border-color: #e29700; background: #fffaeb; }
+
+/* Headline numbers. */
+.pf-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+}
+.pf-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1rem;
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius);
+  background: var(--pf-surface);
+}
+.pf-stat__value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.pf-stat__label {
+  color: var(--pf-muted);
+  font-size: 0.875rem;
+}
+.pf-stat--error { border-top: 3px solid #d72222; }
+.pf-stat--error .pf-stat__value { color: #a51b00; }
+.pf-stat--warning { border-top: 3px solid #e29700; }
+.pf-stat--warning .pf-stat__value { color: #6b4500; }
+
+/* Cards. */
+.pf-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 1.5rem;
+  align-items: start;
+}
+.pf-card {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius);
+  background: var(--pf-surface);
+}
+.pf-card__title {
+  margin: 0 0 1rem;
+  font-size: 1.125rem;
+}
+
+/* Upload details. */
+.pf-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1.5rem;
+  margin: 0;
+}
+.pf-details dt {
+  color: var(--pf-muted);
+  font-weight: 600;
+}
+.pf-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 30rem) {
+  .pf-details { grid-template-columns: 1fr; gap: 0.125rem; }
+  .pf-details dd { margin-bottom: 0.5rem; }
+}
+
+/* Problems. */
+.pf-problems__heading {
+  margin: 0 0 0.5rem;
+  font-size: 0.9375rem;
+}
+.pf-problems__heading--error { color: #a51b00; }
+.pf-problems__heading--warning { color: #6b4500; margin-top: 1rem; }
+.pf-problems {
+  max-height: 22rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.pf-problems li {
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid;
+  margin-bottom: 0.375rem;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.pf-problems--error li { border-color: #d72222; background: #fff3f1; }
+.pf-problems--warning li { border-color: #e29700; background: #fffaeb; }
+
+.pf-empty {
+  margin: 0;
+  color: var(--pf-muted);
+}
+.pf-empty--success { color: #0b5f2b; }
+
+/* Imported properties. */
+.pf-table-wrap {
+  overflow-x: auto;
+}
+.pf-table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+}
+.pf-table th,
+.pf-table td {
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--pf-border);
+  text-align: start;
+}
+.pf-table th {
+  background: var(--pf-subtle);
+  font-size: 0.875rem;
+}
+.pf-table td:nth-child(2) {
+  font-variant-numeric: tabular-nums;
+}
+.pf-more {
+  margin: 0.75rem 0 0;
+  color: var(--pf-muted);
+}

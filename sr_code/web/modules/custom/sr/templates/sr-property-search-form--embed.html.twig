@@ -1,0 +1,42 @@
+{{ form.form_build_id }}
+{{ form.form_token }}
+{{ form.form_id }}
+<script type="text/javascript">
+   {{ form.js_town_city | raw}}
+   {{ form.js_child_ages | raw}}
+</script>
+<div class="filter-float d-none" id="original_search_component">
+   <div class="search-property position-relative">
+      <div class="d-flex justify-content-center">
+         <div class="search-container row">
+            <div class="search-city">
+               <span class="icon-city">
+               <i class="fa-solid fa-building-user"  title="Select City"></i></span>
+               {{ form.city }}
+            </div>
+            <div class="search-date">
+               <span class="icon-checkin"><i class="fa-solid fa-calendar-days"  title="Add Dates"></i></span>
+               {{ form.date }}
+               <span class="icon-checkout"><i class="fa-solid fa-magnifying-glass-location"></i></span>
+            </div>
+            {{ form.rooms }}
+            <div class="add-adults">
+               <a heaf="#" class="occupants-minus" onclick="fn_occupants('adult', '-');return false;">-</a>
+               <span class="icon-adult"><i class="fa-solid fa-person" title="Adults"></i></span>
+               {{ form.occupants.adult }}
+               <a href="#" class="occupants-plus" onclick="fn_occupants('adult', '+');return false;">+</a>
+            </div>
+            <div class="add-kids">
+               <a href="#" class="occupants-minus" onclick="fn_occupants('kid', '-');return false;">-</a>
+               <span class="icon-kids"><i class="fa-solid fa-child" title="Kids"></i></span>
+               {{ form.occupants.kid }}
+               <a href="#" class="occupants-plus" onclick="fn_occupants('kid', '+');return false;">+</a>
+               <div class="child-ages-panel" id="child-ages-panel"></div>
+            </div>
+            <div class="search-submit">
+               {{ form.actions.submit }}
+            </div>
+         </div>
+      </div>
+   </div>
+</div>

@@ -51,6 +51,13 @@ class QuotationEditForm extends QuotationForm
     $form['booking_info']['times']['check_out_time']['#default_value'] = $record['checkout_time'];
 
     $form['booking_info']['nights']['#default_value'] = $record['nights'];
+    // Tick the manual box when the saved nights differ from the dates.
+    $d1 = \DateTime::createFromFormat('d-m-Y', trim((string) $record['checkin_date']));
+    $d2 = \DateTime::createFromFormat('d-m-Y', trim((string) $record['checkout_date']));
+    if ($d1 && $d2 && $record['nights'] !== '' && $record['nights'] !== NULL && (int) $record['nights'] !== (int) $d1->diff($d2)->days) {
+      $form['booking_info']['nights_manual']['#default_value'] = 1;
+      unset($form['booking_info']['nights']['#attributes']['readonly']);
+    }
     $form['booking_info']['enquired_location']['#default_value'] = $record['enquired_location'] ?? '';
 
     // Hide agent/customer info fields on edit form
@@ -305,10 +312,11 @@ class QuotationEditForm extends QuotationForm
 {
   $values = $form_state->getValues();
 
-  // Recalculate nights from check-in and check-out dates (d-m-Y format).
+  // Recalculate nights from check-in and check-out dates (d-m-Y format)
+  // unless the user chose to edit the number of nights manually.
   $check_in = $values['check_in_date'] ?? '';
   $check_out = $values['check_out_date'] ?? '';
-  if ($check_in !== '' && $check_out !== '') {
+  if (empty($values['nights_manual']) && $check_in !== '' && $check_out !== '') {
     $d1 = \DateTime::createFromFormat('d-m-Y', trim($check_in));
     $d2 = \DateTime::createFromFormat('d-m-Y', trim($check_out));
     if ($d1 && $d2 && $d2 >= $d1) {

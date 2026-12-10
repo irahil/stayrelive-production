@@ -1,0 +1,82 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for the sr_mapping module.
+ */
+
+use Drupal\Core\Cache\Cache;
+use Drupal\sr_mapping\Processing\Importer;
+
+/**
+ * Show Blueground descriptions as HTML instead of literal tags.
+ *
+ * Re-imported Blueground descriptions were saved without a text format, so
+ * Drupal fell back to plain text and printed tags such as <li> on the page.
+ * Each affected row is cleaned to the allowed tags and set to full HTML, in
+ * batches of 500 rows so the tables are not locked by one long query.
+ */
+function sr_mapping_update_9001(&$sandbox) {
+  $database = \Drupal::database();
+  $tables = ['paragraph__field_text', 'paragraph_revision__field_text'];
+  // A placeholder, because Drupal reads [ ] in raw SQL as identifiers.
+  $has_tag = ['field_text_value REGEXP :tag', [':tag' => '<[a-zA-Z/][^>]*>']];
+
+  // Paragraphs used as descriptions of Blueground properties.
+  $blueground = $database->select('node__field_description', 'd');
+  $blueground->join('node__field_property_source', 's', 's.entity_id = d.entity_id');
+  $blueground->fields('d', ['field_description_target_id'])
+    ->condition('s.field_property_source_value', 'blueground');
+
+  $pending = function ($table) use ($database, $has_tag, $blueground) {
+    return $database->select($table, 't')
+      ->condition('t.bundle', 'property_description')
+      ->condition('t.entity_id', $blueground, 'IN')
+      ->isNull('t.field_text_format')
+      ->where($has_tag[0], $has_tag[1]);
+  };
+
+  if (!isset($sandbox['total'])) {
+    $sandbox['total'] = 0;
+    foreach ($tables as $table) {
+      $sandbox['total'] += (int) $pending($table)->countQuery()->execute()->fetchField();
+    }
+    $sandbox['done'] = 0;
+  }
+
+  $batch_rows = 0;
+  foreach ($tables as $table) {
+    $query = $pending($table)->fields('t', ['entity_id', 'delta', 'langcode', 'field_text_value'])->range(0, 500);
+    if ($table === 'paragraph_revision__field_text') {
+      $query->addField('t', 'revision_id');
+    }
+    foreach ($query->execute() as $row) {
+      $update = $database->update($table)
+        ->fields([
+          'field_text_value' => Importer::cleanText($row->field_text_value),
+          'field_text_format' => 'full_html',
+        ])
+        ->condition('entity_id', $row->entity_id)
+        ->condition('delta', $row->delta)
+        ->condition('langcode', $row->langcode);
+      if (isset($row->revision_id)) {
+        $update->condition('revision_id', $row->revision_id);
+      }
+      $update->execute();
+      $batch_rows++;
+    }
+    if ($batch_rows) {
+      break;
+    }
+  }
+
+  $sandbox['done'] += $batch_rows;
+  $sandbox['#finished'] = ($batch_rows === 0 || $sandbox['total'] === 0) ? 1 : min(0.99, $sandbox['done'] / $sandbox['total']);
+
+  if ($sandbox['#finished'] === 1) {
+    \Drupal::entityTypeManager()->getStorage('paragraph')->resetCache();
+    \Drupal::cache('entity')->deleteAll();
+    Cache::invalidateTags(['rendered']);
+    return t('Cleaned and set the full HTML format on @count Blueground description rows.', ['@count' => $sandbox['done']]);
+  }
+}

@@ -1,0 +1,369 @@
+/* Search filter popup (#mapmodal). Matches the booking details popup in
+   sr_customer_bookings.css: white rounded card, Merriweather title, round
+   close button, grey footer with right-aligned pill buttons. */
+.sr-filter-modal {
+  --sr-brand: #0b8d9f;
+  --sr-text: #192452;
+  --sr-muted: #747579;
+  --sr-border: #e3e8eb;
+  --sr-soft: rgb(214, 238, 242);
+  font-family: "Poppins", sans-serif;
+  color: var(--sr-text);
+}
+
+/* Undo the theme's framed popup (.modal .modal-dialog in style.css). */
+.modal.sr-filter-modal .modal-dialog {
+  max-width: 760px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.modal.sr-filter-modal .modal-dialog.modal-dialog-centered {
+  min-height: calc(100% - var(--bs-modal-margin) * 2);
+}
+.modal.sr-filter-modal .modal-dialog .modal-content {
+  align-self: auto;
+  border: 0 !important;
+  outline: 0;
+  border-radius: 20px;
+  box-shadow: 0 24px 64px rgba(25, 36, 82, 0.24);
+  overflow: hidden;
+}
+
+.modal.sr-filter-modal .modal-dialog .modal-header {
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--sr-border);
+}
+.sr-filter-modal .modal-title {
+  flex: 1 1 auto;
+  margin: 0;
+  font-family: "Merriweather", serif;
+  font-weight: 400;
+  font-size: 20px;
+  line-height: 1.3;
+  color: var(--sr-text);
+}
+.sr-filter-modal__close {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #f5f5f6;
+  color: var(--sr-text);
+  font-size: 16px;
+  cursor: pointer;
+  transition: background 0.2s ease-in-out;
+}
+.sr-filter-modal__close:hover,
+.sr-filter-modal__close:focus-visible {
+  background: var(--sr-soft);
+}
+
+.sr-filter-modal .modal-body {
+  padding: 20px 24px;
+}
+.sr-filter-modal .modal-body > .row {
+  margin: 0 0 20px;
+}
+.sr-filter-modal .modal-body > .row > * {
+  width: 100%;
+  padding: 0;
+}
+.sr-filter-modal .filter-room .row {
+  margin: 0;
+  padding: 0;
+}
+
+/* Section headings, as in the booking popup panels. */
+.sr-filter-modal legend.fieldset__legend--visible,
+.sr-filter-modal legend.fieldset__legend--visible .fieldset__label {
+  display: block;
+  margin: 0 0 10px;
+  padding: 0;
+  font-family: "Poppins", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sr-muted);
+}
+.sr-filter-modal fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.sr-filter-modal .fieldset__wrapper {
+  margin: 0;
+}
+
+.sr-filter-modal__heading {
+  margin: 0 0 10px;
+  padding: 0;
+  font-family: "Poppins", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sr-muted);
+}
+.sr-filter-modal .filter-room legend {
+  display: none;
+}
+.modal.sr-filter-modal .filter-room .fieldset__wrapper > .form-item,
+.modal.sr-filter-modal .filter-room input[type="number"] {
+  width: 100% !important;
+  max-width: none !important;
+}
+
+/* Price range: slider, then minimum and maximum side by side. */
+.sr-filter-modal .filter-room .container {
+  padding: 14px 16px;
+  background: #f5f5f6;
+  border-radius: 14px;
+  max-width: none;
+}
+/* Price slider: label on top, then the track. The theme positions the track
+   and both range inputs absolutely at full width; keep them inside the box
+   and inset the coloured track by the handle radius (11px) so each handle
+   sits on the end of the track instead of past it. */
+.modal.sr-filter-modal .filter-room .container {
+  height: 96px;
+  margin-top: 0;
+}
+.modal.sr-filter-modal .filter-room .container .values {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  right: 16px;
+}
+.modal.sr-filter-modal .filter-room .container .slider-track,
+.modal.sr-filter-modal .filter-room .container input[type="range"] {
+  top: 30px;
+  width: auto;
+}
+.modal.sr-filter-modal .filter-room .container input[type="range"] {
+  left: 16px;
+  right: 16px;
+}
+.modal.sr-filter-modal .filter-room .container .slider-track {
+  left: 27px;
+  right: 27px;
+  height: 6px;
+}
+.modal.sr-filter-modal .filter-room .container input[type="range"]::-webkit-slider-thumb {
+  height: 22px;
+  width: 22px;
+  margin-top: -8.5px;
+}
+.modal.sr-filter-modal .filter-room .container input[type="range"]::-moz-range-thumb {
+  height: 22px;
+  width: 22px;
+}
+.sr-filter-modal .filter-room .values {
+  font-size: 14px;
+  font-weight: 500;
+}
+.sr-filter-modal .filter-room fieldset .fieldset__wrapper {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.sr-filter-modal .filter-room fieldset .fieldset__wrapper .form-item {
+  margin: 0;
+}
+
+/* Amenities in two columns from 768px wide (one below), with the
+   property count in grey. The #mapmodal prefix outranks the theme's
+   #edit-amenities--2 rules, which use one column below 992px. */
+#mapmodal.sr-filter-modal .filter-amenities .form-checkboxes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+  padding: 16px;
+  border: 1px solid var(--sr-border);
+  border-radius: 14px;
+}
+#mapmodal.sr-filter-modal .filter-amenities .form-checkboxes .js-form-item {
+  flex-basis: auto;
+  margin: 0;
+}
+.sr-filter-modal .filter-amenities .form-checkboxes label {
+  font-size: 14px;
+}
+.sr-filter-modal .amenity-count {
+  color: var(--sr-muted);
+  font-size: 13px;
+}
+
+/* The price, amenities and property type sections each carry their own
+   Search button; the footer Search button submits every section, so hide
+   them inside the popup. */
+.modal.sr-filter-modal .modal-body .form-submit {
+  display: none;
+}
+
+/* Footer: Reset (outline) and Search (filled), right-aligned. */
+.sr-filter-modal .modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 0;
+  padding: 16px 24px;
+  border-top: 1px solid var(--sr-border);
+  background: #fafafa;
+}
+.sr-filter-modal .modal-footer .form-submit {
+  margin: 0;
+  padding: 12px 24px;
+  border-radius: 5.625rem;
+  font-family: "Poppins", sans-serif;
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.2;
+  text-transform: uppercase;
+  border: 1px solid var(--sr-brand);
+  background: var(--sr-brand);
+  color: var(--sr-soft);
+  box-shadow: none;
+  cursor: pointer;
+  transition: all 0.3s ease-in-out;
+}
+.sr-filter-modal .modal-footer .form-submit:hover {
+  background: var(--sr-soft);
+  color: var(--sr-brand);
+}
+.modal.sr-filter-modal .modal-footer .form-submit.button--reset {
+  border: 1px solid var(--sr-brand) !important;
+  background: transparent;
+  color: var(--sr-brand);
+}
+.modal.sr-filter-modal .modal-footer .form-submit.button--reset:hover {
+  background: var(--sr-soft);
+}
+
+@media (max-width: 767px) {
+  #mapmodal.sr-filter-modal .filter-amenities .form-checkboxes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 575px) {
+  .modal.sr-filter-modal .modal-dialog {
+    max-width: none;
+    margin: 0;
+  }
+  .modal.sr-filter-modal .modal-dialog.modal-dialog-centered {
+    min-height: 100%;
+  }
+  .modal.sr-filter-modal .modal-dialog .modal-content {
+    border-radius: 0;
+  }
+  .sr-filter-modal .modal-header,
+  .sr-filter-modal .modal-body,
+  .sr-filter-modal .modal-footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .sr-filter-modal .modal-footer .form-submit {
+    flex: 1 1 calc(50% - 5px);
+  }
+}
+
+/* Sort By menu: same card, heading and option rows as the filter popup.
+   The .results-filters prefix outranks the theme rule that hides the
+   sort labels (.results-filters .dropdown-menu .form-item-sort label). */
+.results-filters .dropdown-menu.sr-sort-menu {
+  min-width: 260px;
+  padding: 0 !important;
+  border: 0;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 24px 64px rgba(25, 36, 82, 0.24);
+  overflow: hidden;
+  font-family: "Poppins", sans-serif;
+}
+.results-filters .dropdown-menu.sr-sort-menu .fieldset__wrapper,
+.results-filters .dropdown-menu.sr-sort-menu fieldset {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.results-filters .dropdown-menu.sr-sort-menu legend {
+  display: block;
+  float: none;
+  width: 100%;
+  margin: 0;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid #e3e8eb;
+}
+.results-filters .dropdown-menu.sr-sort-menu legend .fieldset__label {
+  font-family: "Poppins", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #747579;
+}
+.results-filters .dropdown-menu.sr-sort-menu .form-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+}
+.results-filters .dropdown-menu.sr-sort-menu .form-item-sort {
+  position: relative;
+  margin: 0;
+}
+.results-filters .dropdown-menu.sr-sort-menu .form-item-sort input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.results-filters .dropdown-menu.sr-sort-menu .form-item-sort label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 400;
+  color: #192452;
+  cursor: pointer;
+  transition: background 0.2s ease-in-out;
+}
+.results-filters .dropdown-menu.sr-sort-menu .form-item-sort label::before {
+  display: none;
+}
+.results-filters .dropdown-menu.sr-sort-menu .form-item-sort label::after {
+  content: "";
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border: 1px solid #c4c8cf;
+  border-radius: 50%;
+  background: #fff;
+}
+.results-filters .dropdown-menu.sr-sort-menu .form-item-sort label:hover,
+.results-filters .dropdown-menu.sr-sort-menu .form-item-sort input:focus-visible + label {
+  background: rgb(214, 238, 242);
+}
+.results-filters .dropdown-menu.sr-sort-menu .form-item-sort input:checked + label {
+  font-weight: 500;
+}
+.results-filters .dropdown-menu.sr-sort-menu .form-item-sort input:checked + label::after {
+  border: 5px solid #0b8d9f;
+}

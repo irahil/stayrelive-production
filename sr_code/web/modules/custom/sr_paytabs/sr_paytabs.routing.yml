@@ -53,6 +53,16 @@ sr_paytabs.dashboard:
   options:
     _admin_route: TRUE
 
+sr_paytabs.dashboard_export:
+  path: '/admin/sr/payments/export'
+  defaults:
+    _controller: '\Drupal\sr_paytabs\Controller\PayTabsController::exportCsv'
+    _title: 'Export Payments'
+  requirements:
+    _role: 'administrator'
+  options:
+    _admin_route: TRUE
+
 sr_paytabs.settings:
   path: '/admin/config/sr/paytabs'
   defaults:

@@ -10,6 +10,7 @@ use Drupal\Core\Link;
 use Drupal\Core\Url;
 use Drupal\user\Entity\User;
 use Drupal\common_utilities\Utilities\commonUtil;
+use Drupal\sr\Rategain;
 
 /**
  * Class CustomService
@@ -41,7 +42,8 @@ class SRService {
       // rg_price/rg_currency instead of relying on the node's static
       // field_price. Only applies to rategain nodes with that override present;
       // every other source keeps reading price straight off the node as before.
-      if ($field_property_source == 'rategain' && isset($param['rg_price']) && is_numeric($param['rg_price']) && $param['rg_price'] > 0) {
+      $is_rategain_room_quote = $field_property_source == 'rategain' && isset($param['rg_price']) && is_numeric($param['rg_price']) && $param['rg_price'] > 0;
+      if ($is_rategain_room_quote) {
         $field_price = (float) $param['rg_price'];
         $field_currency_code = !empty($param['rg_currency']) ? $param['rg_currency'] : 'USD';
       } else {
@@ -54,6 +56,10 @@ class SRService {
       // Since spacest price is of 30 days. so getting per night price.
       if ($field_property_source == 'spacest' && $field_price > 0) {
         $field_price = ($field_price/31);
+      }
+      // Blueground advertisedPrice is a monthly rent.
+      if ($field_property_source == 'blueground' && $field_price > 0) {
+        $field_price = ($field_price/30);
       }
 
       // Convert currency price
@@ -78,14 +84,155 @@ class SRService {
       $price_info['days'] = $booking_days;
       $price_info['checkin_date'] = $from_date;
       $price_info['checkout_date'] = $to_date;
+      // RateGain quotes tax separately from the room rate (see
+      // Rategain::buildRoomRateList()) — rg_tax carries that raw per-night
+      // amount through from the room the guest picked so the amount actually
+      // charged here matches the tax-inclusive total already shown on the
+      // property page, instead of silently dropping it at checkout. No
+      // commission is applied to it: commission is the agency's margin on
+      // the room rate, not on a pass-through government tax. Every other
+      // property source has no tax data plumbed in at all, so this stays 0
+      // for them exactly as before.
       $price_info['tax'] = 0;
+      if ($is_rategain_room_quote && isset($param['rg_tax']) && is_numeric($param['rg_tax']) && $param['rg_tax'] > 0) {
+        $tax_conv = \Drupal::service('currency_layer_integration.services')->CFConvertUserCurrency($field_currency_code, (float) $param['rg_tax']);
+        $tax_per_night = (!empty($tax_conv['value']) && $tax_conv['value'] > 0) ? (float) $tax_conv['value'] : (float) $param['rg_tax'];
+        // Not ceil()'d like price/fee/final_price — shown as-is (to 2dp) on
+        // the guest details page per its own line item, not rounded to a
+        // whole currency unit.
+        $price_info['tax'] = round($tax_per_night * $price_info['days'], 2);
+      }
+      // rg_fee carries RateGain's mandatory property-level charge (resort/
+      // service/cleaning fee, as opposed to a government tax) through the
+      // same way rg_tax does — see Rategain::buildRoomRateList().
+      $price_info['fee'] = 0;
+      if ($is_rategain_room_quote && isset($param['rg_fee']) && is_numeric($param['rg_fee']) && $param['rg_fee'] > 0) {
+        $fee_conv = \Drupal::service('currency_layer_integration.services')->CFConvertUserCurrency($field_currency_code, (float) $param['rg_fee']);
+        $fee_per_night = (!empty($fee_conv['value']) && $fee_conv['value'] > 0) ? (float) $fee_conv['value'] : (float) $param['rg_fee'];
+        // Not ceil()'d — same reasoning as 'tax' above.
+        $price_info['fee'] = round($fee_per_night * $price_info['days'], 2);
+      }
       $price_info['price_for_days'] = $price_info['price'] * $price_info['days'];
-      $price_info['final_price'] = ceil((float)($price_info['price'] * $price_info['days'] + $price_info['deposit']));
+      $price_info['final_price'] = ceil((float)($price_info['price'] * $price_info['days'] + $price_info['deposit'] + $price_info['tax'] + $price_info['fee']));
 
       $price_info['booking_url'] =  Url::fromRoute('sr.booking', array_map('urlencode', $param)
        , ['absolute' => TRUE])->toString();
     }
     return $price_info;
+  }
+
+  /**
+   * Cancels a RateGain booking — releases the room with RateGain (if one
+   * was ever actually held, i.e. commitReservation() succeeded), marks the
+   * local booking cancelled, logs the cancel request/response on
+   * field_extra (same place as sr_paytabs_cron()'s auto-cancel and
+   * RategainBookingsController's detail view read it from), and sends the
+   * guest the standard cancellation email.
+   *
+   * Shared by the customer/admin "Cancel Booking" action (BookingCancelForm)
+   * and sr_paytabs_cron()'s payment-due auto-cancel, so both paths log
+   * identically and a fix to one applies to both.
+   *
+   * @param \Drupal\booking\Entity\Booking $booking
+   * @param string $triggered_by
+   *   Free-text provenance stored alongside the log — e.g. 'customer',
+   *   'manual_admin', 'cron_auto_cancel'.
+   * @param bool $force_cancel_on_failure
+   *   When TRUE, the local booking is still marked cancelled even if
+   *   RateGain's CancelReservation call fails (the failure is logged for
+   *   manual follow-up rather than surfaced to whoever triggered this).
+   *   Used by the cron auto-cancel path, which is stopping an unpaid
+   *   reservation's payment-due countdown and can't just leave it dangling.
+   *   A customer/admin actively cancelling should NOT set this — they're
+   *   watching for the result, so a RateGain failure should be reported as
+   *   a failure, not silently swallowed.
+   * @param string $actor_name
+   *   Display name of whoever triggered this, when $triggered_by is
+   *   'manual_admin' — shown on the admin dashboard's "Cancelled By" column
+   *   (BookingCancelForm::submitForm() looks this up before calling in).
+   *   Left blank for 'customer' (the dashboard reads the booking's own
+   *   guest name for that case) and 'cron_auto_cancel' (no human actor).
+   *
+   * @return array{success: bool, error: ?string}
+   */
+  public function cancelRategainBooking($booking, string $triggered_by, bool $force_cancel_on_failure = FALSE, string $actor_name = ''): array {
+    $field_extra = $booking->get('field_extra')->value
+      ? json_decode($booking->get('field_extra')->value, TRUE)
+      : [];
+
+    $reservation_id = $field_extra['rategain_commit']['reservationId'] ?? '';
+    if (empty($reservation_id)) {
+      // Never actually committed with RateGain (e.g. cancelled before
+      // commit, or a pay-now booking that never got that far) — nothing to
+      // release there, just mark it cancelled locally. Still logs
+      // rategain_cancel/triggered_by (no RateGain call was made, so
+      // 'response'/'error' stay null) so the admin dashboard's "Cancelled
+      // By" column has something to read regardless of which path a
+      // booking's cancellation took.
+      $field_extra['rategain_cancel'] = [
+        'success'            => TRUE,
+        'response'           => null,
+        'error'              => null,
+        'triggered_by'       => $triggered_by,
+        'triggered_by_name'  => $actor_name,
+        'timestamp'          => time(),
+      ];
+      $booking->set('field_extra', json_encode($field_extra));
+      $booking->set('field_status', 'canceled_booking');
+      $booking->save();
+      \Drupal::service('sr.services')->emailBooking($booking->id());
+      return ['success' => TRUE, 'error' => NULL];
+    }
+
+    $property_node = \Drupal\node\Entity\Node::load($booking->get('field_property_id')->getString());
+    $extra_info = ($property_node && $property_node->get('field_extra_info')->value)
+      ? unserialize($property_node->get('field_extra_info')->value)
+      : [];
+
+    $cancel_result = \Drupal\sr\Rategain::cancelReservation([
+      'confirmation_number' => $field_extra['rategain_commit']['confirmationNumber'] ?? '',
+      'reservation_id'      => $reservation_id,
+      'property_id'         => $extra_info['property_id'] ?? '',
+      'property_code'       => $extra_info['property_code'] ?? '',
+      'brand_code'          => $extra_info['brand_code'] ?? '',
+      'demand_cancel_id'    => $triggered_by . '_' . $booking->id(),
+    ]);
+
+    $field_extra['rategain_cancel'] = [
+      'success'           => (bool) ($cancel_result['success'] ?? FALSE),
+      'response'          => $cancel_result['response'] ?? null,
+      'error'             => $cancel_result['error'] ?? null,
+      'triggered_by'      => $triggered_by,
+      'triggered_by_name' => $actor_name,
+      'timestamp'         => time(),
+    ];
+    $booking->set('field_extra', json_encode($field_extra));
+
+    if (empty($cancel_result['success'])) {
+      \Drupal::logger('sr')->error('RateGain CancelReservation failed for booking @id (@by): @err', [
+        '@id'  => $booking->id(),
+        '@by'  => $triggered_by,
+        '@err' => $cancel_result['error'] ?? 'unknown error',
+      ]);
+      $booking->save();
+
+      if (!$force_cancel_on_failure) {
+        // The room may still be held with RateGain, so it isn't safe to
+        // tell whoever triggered this that it's cancelled.
+        return ['success' => FALSE, 'error' => $cancel_result['error'] ?? 'This reservation could not be cancelled.'];
+      }
+
+      $booking->set('field_status', 'canceled_booking');
+      $booking->save();
+      \Drupal::service('sr.services')->emailBooking($booking->id());
+      return ['success' => FALSE, 'error' => $cancel_result['error'] ?? 'This reservation could not be cancelled.'];
+    }
+
+    $booking->set('field_status', 'canceled_booking');
+    $booking->save();
+    \Drupal::service('sr.services')->emailBooking($booking->id());
+
+    return ['success' => TRUE, 'error' => NULL];
   }
 
   public function generateGoogleMapsParam($arr_location) {
@@ -124,6 +271,10 @@ class SRService {
     }
     if ($form_param['kid'] < 0 || $form_param['kid'] >= 10) {
       $form_param['kid'] = 0;
+      $flag = false;
+    }
+    if ($form_param['kid'] > $form_param['adult'] * Rategain::MAX_CHILDREN_PER_ROOM) {
+      $form_param['kid'] = $form_param['adult'] * Rategain::MAX_CHILDREN_PER_ROOM;
       $flag = false;
     }
     // Date
@@ -262,14 +413,13 @@ class SRService {
     $from_date = date("jS F y", strtotime($from_date_raw));
     $to_date = date("jS F y", strtotime($node_booking->get('field_to_date')->getString()));
 
-    // RateGain's reserve-now-pay-later window (BookingForm::submitForm())
-    // — the guest has until this many days before arrival to pay, after
-    // which sr_paytabs_cron() auto-cancels the reservation. Computed here
-    // (not just in BookingForm) so both the initial "reserved" email and
-    // the later reminder email quote the same deadline.
+    // RateGain's reserve-now-pay-later deadline, after which
+    // sr_paytabs_cron() auto-cancels the reservation. Computed here (not
+    // just in BookingForm) so both the initial "reserved" email and the
+    // later reminder email quote the same deadline.
     $payment_due_date = '';
-    if (!empty($from_date_raw)) {
-      $due_ts = strtotime($from_date_raw) - (\Drupal\sr\Form\BookingForm::RATEGAIN_PAYMENT_DUE_THRESHOLD_DAYS * 86400);
+    $due_ts = \Drupal\sr\Rategain::unpaidReservationDueTime($node_booking);
+    if ($due_ts !== null) {
       $payment_due_date = date("jS F y", $due_ts);
     }
 
@@ -300,7 +450,33 @@ class SRService {
       'additional_information' => $node_booking->get('field_remarks')->getString(),
       'phone_number' => $node_booking->get('field_phone_number')->getString(),
       'payment_due_date' => $payment_due_date,
+      'property_source' => $node_property->get('field_property_source')->getString(),
     ];
+
+    // RateGain voucher data — only present once commitReservation() has
+    // actually succeeded (BookingForm::submitForm() / confirmRategainBooking()),
+    // so the caller can tell a genuine confirmed reservation apart from a
+    // booking still awaiting commit.
+    $extra = $node_booking->get('field_extra')->value
+      ? json_decode($node_booking->get('field_extra')->value, TRUE)
+      : [];
+    $commit = $extra['rategain_commit'] ?? [];
+    if (!empty($commit['confirmationNumber'])) {
+      $hotel = $commit['hotel'] ?? [];
+      $rate = $hotel['rooms'][0]['rates'][0] ?? [];
+      $arr_content['rg_confirmation_number'] = $commit['confirmationNumber'];
+      $arr_content['rg_reservation_id']      = $commit['reservationId'] ?? '';
+      $arr_content['rg_hotel_name']          = $hotel['hotelName'] ?? $property_title;
+      $arr_content['rg_hotel_address']       = trim(($hotel['address'] ?? '') . ($hotel['city'] ?? '' ? ', ' . $hotel['city'] : ''));
+      $arr_content['rg_hotel_phone']         = $hotel['phone'] ?? '';
+      $arr_content['rg_hotel_country']       = $hotel['countryName'] ?? '';
+      $arr_content['rg_total']               = $commit['totalNet'] ?? $final_price;
+      $arr_content['rg_currency']            = $commit['currency'] ?? $selected_currency;
+      $arr_content['rg_guest_count']         = (int) $arr_content['adults'] + (int) $arr_content['kids'];
+      $arr_content['rg_cancellation']        = !empty($rate['cancellationPolicies'])
+        ? \Drupal\sr\Rategain::formatSingleRoomCancellation($rate['cancellationPolicies'], (float) $arr_content['rg_total'], $arr_content['rg_currency'])
+        : '';
+    }
 
     return ['booking' => $node_booking, 'property' => $node_property, 'content' => $arr_content];
   }
@@ -319,6 +495,14 @@ class SRService {
 
     \Drupal::logger('booking-data')->warning('<pre><code>' . print_r($arr_content['status'], TRUE) . '</code></pre>');
 
+    // A real RateGain confirmation number means commitReservation() has
+    // actually succeeded — send the guest the richer voucher (hotel
+    // details, confirmation number, cancellation policy) instead of the
+    // generic confirmation email. Internal (book@stayrelive.com) emails
+    // stay on the plain templates regardless.
+    $guest_template = !empty($arr_content['rg_confirmation_number'])
+      ? 'emails/sr-email-booking-voucher'
+      : 'emails/sr-email-booking-confirmation';
 
       switch ($arr_content['status']) {
 
@@ -351,7 +535,7 @@ class SRService {
             'key' => 'booking_confirm',
             'to' => $arr_content['email'],
             'subject' => "Booking Confirmed : " . $node_property->getTitle(),
-            'message' => $this->bookingEmailBody($arr_content, 'emails/sr-email-booking-confirmation'),
+            'message' => $this->bookingEmailBody($arr_content, $guest_template),
           ];
           $this->sendEmail($confirmation_params);
 
@@ -377,7 +561,7 @@ class SRService {
             'key' => 'booking_confirm',
             'to' => $arr_content['email'],
             'subject' => "Booking Confirmed & Payment Received : " . $node_property->getTitle() . " [#{$booking_id}]",
-            'message' => $this->bookingEmailBody($arr_content, 'emails/sr-email-booking-confirmation'),
+            'message' => $this->bookingEmailBody($arr_content, $guest_template),
           ];
           $this->sendEmail($payment_user_params);
 
@@ -456,7 +640,7 @@ class SRService {
             'key' => 'booking_confirm',
             'to' => $arr_content['email'],
             'subject' => "Booking Reserved : " . $property_title . " [#{$booking_id}]",
-            'message' => $this->bookingEmailBody($arr_content, 'emails/sr-email-booking-reserved'),
+            'message' => $this->bookingEmailBody($arr_content, !empty($arr_content['rg_confirmation_number']) ? 'emails/sr-email-booking-voucher' : 'emails/sr-email-booking-reserved'),
           ];
           $this->sendEmail($reserved_params);
 
@@ -478,6 +662,70 @@ class SRService {
 
         break;
       }
+  }
+
+  /**
+   * Commits a RateGain booking with RateGain once StayRelive has actually
+   * collected payment for it — called from PayTabsController right after a
+   * booking's field_status is set to 'payment_confirmed'. No-op for
+   * non-RateGain bookings, and idempotent (safe to call more than once for
+   * the same booking, since PayTabsController has multiple
+   * payment-confirmed call sites).
+   *
+   * @return boolean
+   *   TRUE if RateGain confirmed the reservation (or it was already
+   *   confirmed), FALSE if the commit failed and needs manual follow-up.
+   */
+  public function confirmRategainBooking($booking_id) {
+    $booking = \Drupal::entityTypeManager()->getStorage('booking')->load($booking_id);
+    if ($booking == NULL) {
+      return false;
+    }
+
+    $property_id = $booking->get('field_property_id')->getString();
+    $property_node = Node::load($property_id);
+    if ($property_node == NULL || $property_node->get('field_property_source')->getString() !== 'rategain') {
+      return true;
+    }
+
+    $field_extra = $booking->get('field_extra')->value
+      ? json_decode($booking->get('field_extra')->value, TRUE)
+      : [];
+
+    // Already committed (this method was already called for this booking
+    // from another payment-confirmed call site) — nothing further to do.
+    if (!empty($field_extra['rategain_commit']['reservationId'])) {
+      return true;
+    }
+
+    $commit_request = $field_extra['rategain_commit_request'] ?? null;
+    if (empty($commit_request)) {
+      \Drupal::logger('sr')->error('RateGain commit skipped for booking @id: no rategain_commit_request stashed on field_extra.', ['@id' => $booking_id]);
+      return false;
+    }
+
+    $commit_result = \Drupal\sr\Rategain::commitReservation($commit_request + [
+      'res_status'        => 1,
+      'demand_booking_id' => (string) $booking_id,
+    ]);
+
+    if (empty($commit_result['success'])) {
+      \Drupal::logger('sr')->error('RateGain commit failed after payment for booking @id: @err', [
+        '@id'  => $booking_id,
+        '@err' => $commit_result['error'] ?? 'unknown error',
+      ]);
+      $log = $booking->get('field_log')->value ?? '';
+      $log .= ($log ? "\n" : '') . '[' . date('Y-m-d H:i:s') . '] RateGain commit failed after payment: '
+        . ($commit_result['error'] ?? 'unknown error') . ' — needs manual reservation.';
+      $booking->set('field_log', $log);
+      $booking->save();
+      return false;
+    }
+
+    $field_extra['rategain_commit'] = $commit_result['response'];
+    $booking->set('field_extra', json_encode($field_extra));
+    $booking->save();
+    return true;
   }
 
   /**

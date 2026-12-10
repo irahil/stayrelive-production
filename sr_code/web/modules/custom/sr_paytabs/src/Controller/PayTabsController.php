@@ -347,6 +347,12 @@ public function initiatePayment($booking_id) {
         $booking->save();
 
         if ($booking_status === 'payment_confirmed') {
+          // Commit with RateGain first so a real confirmation number is
+          // already on field_extra by the time emailBooking() builds the
+          // guest's confirmation email (otherwise it ships the plain
+          // template instead of the voucher, since the commit data
+          // wouldn't exist yet).
+          \Drupal::service('sr.services')->confirmRategainBooking($booking_id);
           \Drupal::service('sr.services')->emailBooking($booking_id);
         }
 
@@ -406,14 +412,7 @@ public function initiatePayment($booking_id) {
    */
   public function paymentsDashboard() {
     $db = \Drupal::database();
-
-    $request = \Drupal::request();
-    $filters = [
-      'status' => $request->query->get('status', ''),
-      'source' => $request->query->get('source', ''),
-      'from'   => $request->query->get('from', ''),
-      'to'     => $request->query->get('to', ''),
-    ];
+    $filters = $this->currentPaymentFilters();
 
     // One GROUP BY query replaces 6 separate count/sum queries.
     $stats = ['total' => 0, 'approved' => 0, 'declined' => 0, 'refunded' => 0, 'initiated' => 0, 'total_collected' => 0.0];
@@ -435,9 +434,90 @@ public function initiatePayment($booking_id) {
       return ['#markup' => $this->t('Payment transactions table not found. Please run: drush updb')];
     }
 
-    // Transactions query with joins.
-    // Only select columns shown in the dashboard — raw_response (TEXT) is excluded.
-    $query = $db->select('sr_payment_transactions', 't');
+    $transactions = $this->buildPaymentsQuery($filters)
+      ->extend('Drupal\Core\Database\Query\PagerSelectExtender')
+      ->limit(50)
+      ->execute()
+      ->fetchAll();
+
+    // Attach CSRF-protected refund URLs so the template never builds GET links unprotected.
+    $csrf = \Drupal::csrfToken();
+    foreach ($transactions as $txn) {
+      if ($txn->payment_status === 'approved') {
+        $url = Url::fromRoute('sr_paytabs.refund', ['booking_id' => $txn->booking_id]);
+        $txn->refund_url = $url->setOption('query', ['token' => $csrf->get($url->getInternalPath())])->toString();
+      }
+    }
+
+    return [
+      '#theme'        => 'sr_paytabs_dashboard',
+      '#stats'        => $stats,
+      '#transactions' => $transactions,
+      '#filters'      => $filters,
+      '#pager'        => ['#type' => 'pager'],
+      '#attached'     => ['library' => ['sr/sr_lib']],
+    ];
+  }
+
+  /**
+   * Exports the same (filtered, unpaginated) transaction listing as CSV.
+   */
+  public function exportCsv() {
+    $filters = $this->currentPaymentFilters();
+    $transactions = $this->buildPaymentsQuery($filters)->execute()->fetchAll();
+
+    $header = [
+      '#', 'Booking ID', 'Guest Name', 'Guest Email', 'Property', 'Source',
+      'Amount', 'Currency', 'Tran Ref', 'Status', 'Date',
+    ];
+
+    $csv = fopen('php://temp', 'r+');
+    fputcsv($csv, $header);
+    foreach ($transactions as $txn) {
+      fputcsv($csv, [
+        $txn->id,
+        $txn->booking_id,
+        $txn->guest_name,
+        $txn->guest_email,
+        $txn->property_title,
+        $txn->property_source,
+        $txn->amount,
+        $txn->currency,
+        $txn->tran_ref,
+        $txn->payment_status,
+        date('Y-m-d H:i', $txn->created),
+      ]);
+    }
+    rewind($csv);
+    $csv_data = stream_get_contents($csv);
+    fclose($csv);
+
+    $response = new \Symfony\Component\HttpFoundation\Response($csv_data);
+    $response->headers->set('Content-Type', 'text/csv');
+    $response->headers->set('Content-Disposition', 'attachment; filename="Payments_' . date('Y-m-d_H-i-s') . '.csv"');
+    return $response;
+  }
+
+  /**
+   * Filter values shared by the payments dashboard and its CSV export.
+   */
+  private function currentPaymentFilters(): array {
+    $request = \Drupal::request();
+    return [
+      'status' => $request->query->get('status', ''),
+      'source' => $request->query->get('source', ''),
+      'from'   => $request->query->get('from', ''),
+      'to'     => $request->query->get('to', ''),
+    ];
+  }
+
+  /**
+   * Transactions-listing query, filtered and ordered but not yet paginated.
+   * Only selects columns shown in the dashboard — raw_response (TEXT) is
+   * excluded.
+   */
+  private function buildPaymentsQuery(array $filters) {
+    $query = \Drupal::database()->select('sr_payment_transactions', 't');
     $query->fields('t', ['id', 'booking_id', 'cart_id', 'tran_ref', 'payment_status',
       'response_status', 'response_code', 'response_message', 'amount', 'currency', 'created', 'updated']);
     $query->leftJoin('booking__field_name',        'fn',  'fn.entity_id  = t.booking_id AND fn.deleted = 0');
@@ -464,29 +544,7 @@ public function initiatePayment($booking_id) {
     }
 
     $query->orderBy('t.id', 'DESC');
-    $transactions = $query->extend('Drupal\Core\Database\Query\PagerSelectExtender')
-      ->limit(50)
-      ->execute()
-      ->fetchAll();
-
-
-    // Attach CSRF-protected refund URLs so the template never builds GET links unprotected.
-    $csrf = \Drupal::csrfToken();
-    foreach ($transactions as $txn) {
-      if ($txn->payment_status === 'approved') {
-        $url = Url::fromRoute('sr_paytabs.refund', ['booking_id' => $txn->booking_id]);
-        $txn->refund_url = $url->setOption('query', ['token' => $csrf->get($url->getInternalPath())])->toString();
-      }
-    }
-
-    return [
-      '#theme'        => 'sr_paytabs_dashboard',
-      '#stats'        => $stats,
-      '#transactions' => $transactions,
-      '#filters'      => $filters,
-      '#pager'        => ['#type' => 'pager'],
-      '#attached'     => ['library' => ['sr/sr_lib']],
-    ];
+    return $query;
   }
 
   /**
@@ -556,6 +614,7 @@ public function initiatePayment($booking_id) {
         $booking->save();
 
         if ($booking_status === 'payment_confirmed') {
+          \Drupal::service('sr.services')->confirmRategainBooking($booking_id);
           \Drupal::service('sr.services')->emailBooking($booking_id);
         }
       }
@@ -888,6 +947,7 @@ public function initiatePayment($booking_id) {
           if ($booking && $booking->get('field_status')->getString() !== 'payment_confirmed') {
             $booking->set('field_status', 'payment_confirmed');
             $booking->save();
+            \Drupal::service('sr.services')->confirmRategainBooking($booking_id);
             \Drupal::service('sr.services')->emailBooking($booking_id);
           }
         }

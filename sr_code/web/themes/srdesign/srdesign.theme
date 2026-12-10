@@ -70,13 +70,28 @@ function srdesign_preprocess_menu__account(&$variables, $hook) {
  * Implements hook_preprocess_block().
  */
 function srdesign_preprocess_block(&$variables) {
-  $variables['content']['#attributes']['block'] =    $variables['attributes']['id'];
+  if (isset($variables['attributes']['id'])) {
+    $variables['content']['#attributes']['block'] = $variables['attributes']['id'];
+  }
 }
 
 
 
 function srdesign_preprocess_node(&$variables) {
   if ($variables['node']->getType() == "property") {
+
+    // The embedded PropertySearchForm (node--property.html.twig) carries a
+    // CSRF token that needs a session — without this, Drupal's internal
+    // Page Cache module can start trying to cache the response as a plain
+    // anonymous page before the form's session gets started, then crash
+    // with "Failed to start the session because headers have already been
+    // sent" once it does. Declaring the session cache context up front
+    // makes Page Cache correctly skip caching this response instead.
+    $variables['#cache']['contexts'][] = 'session';
+
+    // Supplier labels such as "RateGain property" are for administrators.
+    $variables['is_sr_admin'] = (bool) array_intersect(['administrator', 'sr_admin'], \Drupal::currentUser()->getRoles());
+    $variables['#cache']['contexts'][] = 'user.roles';
 
     $latitude = $variables['elements']['field_location_coords_latitude'][0]["#context"]['value'];
     $longitude = $variables['elements']['field_location_coords_longitude'][0]["#context"]['value'];
@@ -166,6 +181,14 @@ function srdesign_preprocess_node(&$variables) {
         $base_booking_param['pid'] = $node->id();
 
         $variables['rategain_room_rates'] = \Drupal\sr\Rategain::buildRoomRateList($query, $base_booking_param);
+
+        // RateGain prices one room per 2 adults (Rategain::splitOccupants()),
+        // so tell a larger party up front how many rooms each offer covers.
+        $adults = max(1, (int) ($query['adult'] ?: 2));
+        $kids = (int) $query['kid'];
+        $variables['rategain_rooms_needed'] = count(\Drupal\sr\Rategain::splitOccupants($adults, $kids));
+        $variables['rategain_party_label'] = $adults . ' ' . ($adults === 1 ? 'adult' : 'adults')
+          . ($kids > 0 ? ' and ' . $kids . ' ' . ($kids === 1 ? 'child' : 'children') : '');
 
         // Flag the cheapest rate per room so the template can badge it,
         // matching the "lowest price" highlight guests expect from

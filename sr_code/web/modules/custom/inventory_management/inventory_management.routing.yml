@@ -70,6 +70,35 @@ inventory_management.property_upload:
   requirements:
     _role: 'authenticated'
 
+inventory_management.propertyfile_publish:
+  path: '/inventory-management/property/file/{propertyfile}/{op}'
+  defaults:
+    _form: '\Drupal\inventory_management\Form\PropertyfilePublishForm'
+    _title: 'Publish properties'
+  requirements:
+    _role: 'administrator+site_admin'
+    op: 'publish|unpublish'
+    propertyfile: \d+
+  options:
+    _admin_route: TRUE
+    parameters:
+      propertyfile:
+        type: entity:propertyfile
+
+inventory_management.propertyfile_import:
+  path: '/inventory-management/property/file/{propertyfile}/import'
+  defaults:
+    _form: '\Drupal\inventory_management\Form\PropertyfileImportForm'
+    _title: 'Import properties'
+  requirements:
+    _role: 'administrator+site_admin'
+    propertyfile: \d+
+  options:
+    _admin_route: TRUE
+    parameters:
+      propertyfile:
+        type: entity:propertyfile
+
 inventory_management.admin_form:
   path: '/admin/config/system/inventory-management/admin-form'
   defaults:

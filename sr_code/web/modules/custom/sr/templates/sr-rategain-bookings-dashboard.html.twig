@@ -1,0 +1,95 @@
+<div class="layout-container">
+
+  {# ── Filters ── #}
+  <form class="views-exposed-form form--inline" method="get" action="">
+    <div class="form-item js-form-item form-item--select">
+      <label class="form-item__label" for="filter-status">Status</label>
+      <select id="filter-status" name="status" class="form-element form-element--type-select">
+        <option value="">All</option>
+        {% for s in ['reserved_unpaid', 'payment_pending', 'payment_confirmed', 'payment_failed', 'canceled_booking', 'refunded'] %}
+          <option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s|replace({'_': ' '})|capitalize }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-item js-form-item form-item--date">
+      <label class="form-item__label" for="filter-from">From</label>
+      <input id="filter-from" type="date" name="from" value="{{ filters.from }}" class="form-element form-element--type-date">
+    </div>
+    <div class="form-item js-form-item form-item--date">
+      <label class="form-item__label" for="filter-to">To</label>
+      <input id="filter-to" type="date" name="to" value="{{ filters.to }}" class="form-element form-element--type-date">
+    </div>
+    <div class="form-actions js-form-wrapper">
+      <button type="submit" class="button button--primary">Filter</button>
+      <a href="/admin/sr/rategain-bookings" class="button">Reset</a>
+      <button type="submit" formaction="/admin/sr/rategain-bookings/export" class="button">Export CSV</button>
+    </div>
+  </form>
+
+  {# ── Bookings table ── #}
+  {% if bookings is empty %}
+    <p class="messages messages--warning">No RateGain bookings found.</p>
+  {% else %}
+    <table class="views-table cols-0" style="width:100%;">
+      <thead>
+        <tr>
+          <th>Booking</th>
+          <th>Booked On</th>
+          <th>Guest</th>
+          <th>Property</th>
+          <th>Dates</th>
+          <th>Price</th>
+          <th>Booking Status</th>
+          <th>Cancelled By</th>
+          <th>RateGain Confirmation No.</th>
+          <th>Reservation ID</th>
+          <th>RateGain Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for booking in bookings %}
+          <tr class="{% if loop.odd %}odd{% else %}even{% endif %}">
+            <td><a href="/booking/{{ booking.id }}">#{{ booking.id }}</a></td>
+            <td><small>{{ booking.created|date('d M Y, h:i A') }}</small></td>
+            <td>
+              {{ booking.guest_name }}<br>
+              <small>{{ booking.guest_email }}</small><br>
+              <small>{{ booking.guest_phone }}</small>
+            </td>
+            <td>{{ booking.property_title ?: '—' }}</td>
+            <td><small>{{ booking.from_date|date('d M Y') }} – {{ booking.to_date|date('d M Y') }}</small></td>
+            <td><strong>{{ booking.price ?: '—' }}</strong></td>
+            <td>
+              <span style="padding:2px 8px;border-radius:3px;font-size:.85em;background:#eee;">
+                {{ booking.status|replace({'_': ' '})|capitalize }}
+              </span>
+            </td>
+            <td>
+              {% if booking.status == 'canceled_booking' %}
+                {{ booking.rg_cancelled_by ?: 'Unknown' }}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td>{{ booking.rg_confirmation_no ?: '—' }}</td>
+            <td><small>{{ booking.rg_reservation_id ?: '—' }}</small></td>
+            <td>
+              {% if booking.status == 'canceled_booking' %}
+                <span style="color:#721c24;background:#f8d7da;padding:2px 8px;border-radius:3px;font-size:.85em;">Cancelled</span>
+              {% elseif booking.rg_status %}
+                <span style="color:#155724;background:#d4edda;padding:2px 8px;border-radius:3px;font-size:.85em;">{{ booking.rg_status }}</span>
+              {% else %}
+                <span style="color:#856404;background:#fff3cd;padding:2px 8px;border-radius:3px;font-size:.85em;">Not yet confirmed</span>
+              {% endif %}
+            </td>
+            <td><a href="/admin/sr/rategain-bookings/{{ booking.id }}" class="button button--small">View Log</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+
+  {{ pager }}
+
+</div>

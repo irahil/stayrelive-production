@@ -31,9 +31,66 @@ class PropertySearchForm extends FormBase {
     return 'property';
   }
 
+  /**
+   * Amenity checkboxes for the amenities found in the results, most common
+   * first (at most 30), plus any the guest already ticked.
+   */
+  protected function amenityOptions(array $counts, array $names, array $icons, array $selected): array {
+    $options = [];
+    $tids = array_slice(array_keys($counts), 0, 30);
+    foreach ($selected as $tid) {
+      if ((int) $tid > 0 && !in_array((int) $tid, $tids, TRUE)) {
+        $tids[] = (int) $tid;
+      }
+    }
+    foreach ($tids as $tid) {
+      if (!isset($names[$tid])) {
+        continue;
+      }
+      $name = $names[$tid];
+      $icon = $icons[$name] ?? 'fa-check';
+      $options[$tid] = '<i class="fa-solid ' . $icon . '"></i>  ' . htmlspecialchars($name) . ' <span class="amenity-count">(' . ($counts[$tid] ?? 0) . ')</span>';
+    }
+    return $options;
+  }
+
+  /**
+   * Price range slider bounded by the cheapest and dearest nightly price in
+   * the results, in the guest's currency. sr.js copies its values into the
+   * price fields only when the guest moves it.
+   */
+  protected function priceSlider(array $facets, array $form_param): array {
+    $min = $facets['price_min'] ?? NULL;
+    $max = $facets['price_max'] ?? NULL;
+    if ($min === NULL || $max === NULL) {
+      return ['#markup' => ''];
+    }
+    if ($max <= $min) {
+      $max = $min + 1;
+    }
+    $low = $form_param['price_min'] !== '' ? max($min, min($max, (int) $form_param['price_min'])) : $min;
+    $high = $form_param['price_max'] !== '' ? max($min, min($max, (int) $form_param['price_max'])) : $max;
+    return [
+      '#type' => 'inline_template',
+      '#template' => '<div class="slider-track"></div>'
+        . '<input type="range" min="{{ min }}" max="{{ max }}" value="{{ low }}" step="1" id="slider-1" aria-label="Minimum price">'
+        . '<input type="range" min="{{ min }}" max="{{ max }}" value="{{ high }}" step="1" id="slider-2" aria-label="Maximum price">'
+        . '<div class="values">From {{ currency }} <span id="slider-1-value">{{ low }}</span> To {{ currency }} <span id="slider-2-value">{{ high }}</span></div>',
+      '#context' => [
+        'min' => $min,
+        'max' => $max,
+        'low' => $low,
+        'high' => $high,
+        'currency' => $facets['currency'] ?? '',
+      ],
+    ];
+  }
+
   public function buildForm(array $form, FormStateInterface $form_state) {
     $current_user = \Drupal::currentUser();
     $current_roles = $current_user->getRoles();
+    $is_sr_admin = (bool) array_intersect(['administrator', 'sr_admin'], $current_roles);
+    $form['#cache']['contexts'][] = 'user.roles';
     $arr_amenities_complete = commonUtil::get_term_list('amenities');
     $arr_allowed_amenities = array("Flatscreen TV", "Toiletries", "Dishwasher", "Oven", "Toaster", "Microwave", "Swimming Pool", "Air conditioning", "CRT TV",
     "Hair dryer","Iron", "Capsule coffee machine", "Filter coffee machine", "Washing machine", "Cleaning", "Fitness", "Gym Access", "Guaranteed parking");
@@ -79,6 +136,7 @@ class PropertySearchForm extends FormBase {
     }
 
     $form_param = array();
+    $on_own_route = \Drupal::routeMatch()->getRouteName() === 'sr.search';
 
     foreach ($this->arr_request_param as $key_param => $val_param) {
       // Use all() rather than get() — get() throws BadRequestException on
@@ -95,12 +153,36 @@ class PropertySearchForm extends FormBase {
       }
     }
 
+    // Property detail pages (node--property.html.twig, embedding this form)
+    // carry the guest's original search forward as query params so the
+    // search bar there reflects it — but 'town_city' there is one or more
+    // taxonomy term IDs, not the human-readable name this field expects
+    // (confirmed live: town_city=121500 rendered as a raw ID in the city
+    // box). A single-city search still resolves to a single ID, but
+    // submitForm() expands a typed city name to every matching term
+    // (see getMatchingTownCityTermIds()) — e.g. "Dubai" becomes
+    // "5815,118274,118604,..." — so a comma-separated list needs the same
+    // treatment. Every other param (dates, occupants, etc.) already shares
+    // this form's own meaning and needs no translation.
+    if ($form_param['town_city'] !== '' && preg_match('/^\d+(,\d+)*$/', $form_param['town_city'])) {
+      $town_city_ids = explode(',', $form_param['town_city']);
+      $town_city_terms = \Drupal\taxonomy\Entity\Term::loadMultiple($town_city_ids);
+      $town_city_labels = array_unique(array_map(fn($term) => $term->label(), $town_city_terms));
+      $form_param['town_city'] = implode(', ', $town_city_labels);
+    }
+
     // Validate the param and correct if needed.
     list($param_status, $arr_param) = \Drupal::service('sr.services')->validateSearchParam($form_param);
     if ($param_status == FALSE) {
-      $url = Url::fromRoute('sr.search', $arr_param, ['absolute' => TRUE])->toString();
-      commonUtil::my_goto($url);
-      return;
+      if ($on_own_route) {
+        $url = Url::fromRoute('sr.search', $arr_param, ['absolute' => TRUE])->toString();
+        commonUtil::my_goto($url);
+        return;
+      }
+      // Embedded elsewhere (e.g. the property detail page) — there's no
+      // "canonical URL" for this route to redirect to, so just render the
+      // form pre-filled with the corrected/defaulted values instead.
+      $form_param = $arr_param;
     }
 
     list($from_date, $to_date) = explode(" to ", $form_param['date_range']);
@@ -142,13 +224,13 @@ class PropertySearchForm extends FormBase {
     ];
 
     $form['sort'] = [
-      '#type' => 'select',
+      '#type' => 'radios',
       '#title' => $this->t('Sort by'),
       '#options' => array('lh_price' => "Price: Low to High", 'hl_price' => "Price: High to Low"),
-      '#default_value' => $form_param['sort'],
+      '#default_value' => $form_param['sort'] ?: 'lh_price',
       // requestSubmit() (unlike submit()) fires the form's 'submit' event,
       // which sr_search_loader.js listens for to show the loading overlay.
-      '#attributes' => array('onchange' => 'this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit();'),
+      '#attributes' => array('onchange' => 'var f = this.closest("form"); f.requestSubmit ? f.requestSubmit() : f.submit();'),
     ];
 
     $form['city'] = array(
@@ -204,7 +286,7 @@ class PropertySearchForm extends FormBase {
     $form['price']['price_min'] = array(
       '#type' => 'number',
       '#title' => $this->t('Price range Min'),
-      '#value' => $form_param['price_min'],
+      '#default_value' => $form_param['price_min'],
       '#attributes' => array(
         'placeholder' => array('Minimum Price'),
         'id' => array('edit-price-min'),
@@ -214,7 +296,7 @@ class PropertySearchForm extends FormBase {
     $form['price']['price_max'] = array(
       '#type' => 'number',
       '#title' => $this->t('Price range Max'),
-      '#value' => $form_param['price_max'],
+      '#default_value' => $form_param['price_max'],
       '#attributes' => array(
         'placeholder' => array('Maximum Price'),
         'id' => array('edit-price-max'),
@@ -253,12 +335,7 @@ class PropertySearchForm extends FormBase {
     ];
 
     $form['rooms'] = [
-      '#type' => 'select',
-      '#title' => $this->t('Rooms'),
-      '#options' => [
-        '1' => $this->t('1 Room'),
-        '2' => $this->t('2 Room'),
-      ],
+      '#type' => 'hidden',
       '#default_value' => ($form_param['rooms'] != '') ? $form_param['rooms'] : '1',
       '#attributes' => array(
         'id' => array('edit-rooms'),
@@ -324,7 +401,9 @@ class PropertySearchForm extends FormBase {
         ->t('Property Type'),
       '#attributes' => array(
           'class' => array('SectionContainer'),
-      )
+      ),
+      // Hidden while Rategain::filterableAccommodationTypes() is empty.
+      '#access' => !empty($arr_property_type_list),
     );
 
     $form['property_type_list']['property_type'] = [
@@ -428,10 +507,20 @@ class PropertySearchForm extends FormBase {
 
     $arr_result = array();
     //$list_item_per_page = ($config->get('list_item_per_page') > 0) ? $config->get('list_item_per_page') : 5;
-    if (!empty($search_perm['query']['town_city']) || !empty($search_perm['query']['town_city_api'])) {
+    // The embedded search bar (e.g. on the property detail page) never shows
+    // results, so skip the search there instead of calling RateGain for nothing.
+    if ($on_own_route && (!empty($search_perm['query']['town_city']) || !empty($search_perm['query']['town_city_api']))) {
       $list_item_per_page = 20;
       $arr_result = SrController::searchProperty($search_perm, $list_item_per_page);
     }
+
+    // Filter panel options come from the full result set of this search:
+    // only amenities some result has, and the price range of the results.
+    if (!empty($arr_result['facets'])) {
+      $form['amenities_list']['amenities']['#options'] = $this->amenityOptions($arr_result['facets']['amenities'], $arr_amenities_complete, $amenity_icons, $form_param['amenities']);
+      $form['amenities_list']['#access'] = !empty($form['amenities_list']['amenities']['#options']);
+    }
+    $form['price_slider'] = $this->priceSlider($arr_result['facets'] ?? [], $form_param);
     //print_r($search_perm);exit;
 
     $form['search_result'] = array(
@@ -505,6 +594,11 @@ class PropertySearchForm extends FormBase {
             $actual_price = $actual_price / 31;
           }
 
+          // Blueground advertisedPrice is a monthly rent.
+          if ($val_result['field_property_source'] == 'blueground' && $booking_days > 0) {
+            $actual_price = $actual_price / 30;
+          }
+
           // Convert currency
           $result = \Drupal::service('currency_layer_integration.services')
             ->CFConvertUserCurrency($field_currency_code, $actual_price);
@@ -555,6 +649,21 @@ class PropertySearchForm extends FormBase {
             '#markup' => $val_result['field_total_bathrooms'] . ' bathroom',
             '#prefix' => '<span><i class="fa-solid fa-shower"></i> ',
             '#suffix' => '</span></div>',
+          ];
+        }
+        elseif ($val_result['field_property_source'] == 'rategain' && $is_sr_admin) {
+          // No bedroom/bathroom counts for RateGain — show its accommodation
+          // type instead (accTypeDesc, set on field_property_type by
+          // SrController::getRateGainResults()).
+          $form['search_result']['result'][$key_result]['bedroom'] = [
+            '#title_display' => 'invisible',
+            // Shown to administrators only; customers see no type line.
+            '#markup' => 'RateGain Property' . (!empty($val_result['field_property_type']) ? ' - ' . $val_result['field_property_type'] : ''),
+            '#prefix' => '<div class="result-room"><span>',
+            '#suffix' => '</span></div>',
+          ];
+          $form['search_result']['result'][$key_result]['bathroom'] = [
+            '#markup' => '',
           ];
         }
         else {
@@ -653,13 +762,27 @@ class PropertySearchForm extends FormBase {
       '#markup' => $arr_google_maps['gm_param_value'],
     ];
 
-    $form['#theme'] = 'sr_property_search_form';
+    // Embedded elsewhere (e.g. the property detail page, via drupal_form())
+    // gets a minimal template with just the search bar itself — the full
+    // sr_property_search_form template also renders the results grid,
+    // Google Map and filters modal, which only make sense on the actual
+    // search results page.
+    $form['#theme'] = $on_own_route
+      ? 'sr_property_search_form'
+      : ['sr_property_search_form__embed', 'sr_property_search_form'];
 
     return $form;
   }
 
   public function validateForm(array &$form, FormStateInterface $form_state) {
-
+    $error = Rategain::occupancyError(
+      (int) $form_state->getValue('adult'),
+      (int) $form_state->getValue('kid'),
+      (array) ($form_state->getUserInput()['child_age'] ?? [])
+    );
+    if ($error) {
+      $form_state->setErrorByName('kid', $error);
+    }
   }
 
   public function submitForm(array &$form, FormStateInterface $form_state) {
@@ -669,7 +792,7 @@ class PropertySearchForm extends FormBase {
     $arr_param = array();
     foreach ($this->arr_request_param as $key_param => $val_param) {
       if ($key_param != 'amenities' && $key_param != 'property_type') {
-        $arr_param[$key_param] = urlencode($form_state->getValue($key_param));
+        $arr_param[$key_param] = urlencode($form_state->getValue($key_param) ?? '');
       }
     }
     $arr_param['amenities'] = $selected_amenities;

@@ -390,4 +390,129 @@ class SrCommands extends DrushCommands
     $this->output()->writeln("No RateGain match     : {$no_match}");
   }
 
+  /**
+   * Calls each read-only RateGain endpoint and reports status and timing.
+   *
+   * Runs destinations, content search and availability search, plus
+   * the reservation precheck with --precheck. A precheck validates a rate
+   * and creates no booking. Commit and cancel are never called.
+   *
+   * @command sr:rategain-check
+   * @aliases sr-rg-check
+   * @option dest Destination code to search (default: first destination returned).
+   * @option country Country code for --dest.
+   * @option precheck Also run a reservation precheck on the first rate found.
+   * @usage drush sr:rategain-check --dest=1234 --country=AE --precheck
+   */
+  public function rategainCheck($options = ['dest' => '', 'country' => '', 'precheck' => FALSE])
+  {
+    $config  = \Drupal::config('sr.settings');
+    $client  = Rategain::client(['timeout' => 60, 'connect_timeout' => 20, 'http_errors' => FALSE]);
+    $headers = [
+      'ApiKey'       => $config->get('rategain_api_key') ?? '',
+      'ApiSecret'    => $config->get('rategain_api_secret') ?? '',
+      'Content-Type' => 'application/json',
+    ];
+    $rows = [];
+    $call = function (string $label, string $operation, string $method, ?array $payload = NULL) use ($client, $headers, &$rows) {
+      $url   = Rategain::endpoint($operation);
+      $start = microtime(TRUE);
+      try {
+        $response = $client->request($method, $url, ['headers' => $headers] + ($payload !== NULL ? ['body' => json_encode($payload)] : []));
+        $status   = $response->getStatusCode();
+        $raw      = (string) $response->getBody();
+        $data     = json_decode($raw, TRUE);
+        if (!is_array($data)) {
+          $data = ['description' => $raw];
+        }
+      }
+      catch (\Exception $e) {
+        $status = 'none';
+        $data   = ['description' => $e->getMessage()];
+      }
+      $ok = $status === 200 && is_array($data) && !empty($data['status']);
+      $rows[] = [
+        $ok ? 'PASS' : 'FAIL',
+        $label,
+        $status,
+        (int) round((microtime(TRUE) - $start) * 1000) . ' ms',
+        $ok ? '' : mb_substr((string) ($data['description'] ?? $data['message'] ?? $data['title'] ?? json_encode($data)), 0, 200),
+        $url,
+      ];
+      return $ok ? $data : NULL;
+    };
+
+    $checkin  = date('Y-m-d', strtotime('+30 days'));
+    $checkout = date('Y-m-d', strtotime('+32 days'));
+
+    $destinations = $call('Get Destinations', 'getdestinations', 'GET');
+    $dest_code    = (string) $options['dest'];
+    $country_code = (string) $options['country'];
+    if ($dest_code === '' && $destinations) {
+      $first        = $destinations['body'][0] ?? [];
+      $dest_code    = (string) ($first['destCode'] ?? $first['DestCode'] ?? '');
+      $country_code = (string) ($first['countryCode'] ?? $first['CountryCode'] ?? '');
+    }
+
+    if ($dest_code !== '') {
+      $content = $call('Content Search', 'properties/content/search', 'POST', [
+        'echoToken'          => Rategain::echoToken('check_content', (string) time()),
+        'destinationCode'    => $dest_code,
+        'countryCode'        => $country_code,
+        'accommodationTypes' => Rategain::filterableAccommodationTypes(),
+        'page'               => 1,
+      ]);
+
+      $available = $call('Availability Search', 'properties/availability/search', 'POST', [
+        'echoToken'       => Rategain::echoToken('check_avail', (string) time()),
+        'destinationCode' => $dest_code,
+        'checkIn'         => $checkin,
+        'checkOut'        => $checkout,
+        'currency'        => 'USD',
+        'rooms'           => [['id' => 1, 'roomCount' => 1, 'adults' => 2, 'childrenAges' => []]],
+        'page'            => 1,
+      ]);
+
+      $property = $available['body'][0] ?? NULL;
+      $room     = $property['rooms'][0] ?? NULL;
+      $rate     = isset($room['rates'][0]) ? Rategain::productRate($room['rates'][0]) : NULL;
+      if (!empty($options['precheck']) && $rate) {
+        $selection = [
+          'RoomTypeCode'     => $room['roomCode'] ?? '',
+          'NumberOfRooms'    => 1,
+          'NumberOfAdults'   => 2,
+          'NumberOfChild'    => 0,
+          'RoomSelectionKey' => $rate['rateKey'],
+          'RoomRate'         => $rate['totalPrice'] ?? 0,
+          'BoardName'        => $rate['boardName'],
+          'Guest'            => [['FirstName' => 'Health', 'LastName' => 'Check', 'Primary' => TRUE]],
+        ];
+        if (!empty($rate['allocationDetails'])) {
+          $selection['allocationDetails'] = $rate['allocationDetails'];
+        }
+        $call('Precheck Reservation', 'precheckreservation', 'POST', ['BookReservation' => [
+          'ResStatus'     => 1,
+          'propertyID'    => $property['propertyId'] ?? '',
+          'PropertyCode'  => $property['propertyCode'] ?? '',
+          'BrandCode'     => $property['brandCode'] ?? '',
+          'checkin'       => $checkin,
+          'checkout'      => $checkout,
+          'EchoToken'     => Rategain::echoToken('check_precheck', (string) time()),
+          'CountryCode'   => $country_code,
+          'Currency'      => 'USD',
+          'RoomSelection' => [$selection],
+        ]]);
+      }
+      elseif (!empty($options['precheck'])) {
+        $rows[] = ['SKIP', 'Precheck Reservation', '', '', 'No available rate for ' . $dest_code . ' on ' . $checkin, ''];
+      }
+    }
+
+    $this->io()->table(['Result', 'Operation', 'HTTP', 'Time', 'Error', 'URL'], $rows);
+    $failed = count(array_filter($rows, fn($row) => $row[0] === 'FAIL'));
+    $this->output()->writeln(sprintf('%d of %d calls passed. Destination %s %s, dates %s to %s.',
+      count($rows) - $failed, count($rows), $dest_code, $country_code, $checkin, $checkout));
+    return $failed ? self::EXIT_FAILURE : self::EXIT_SUCCESS;
+  }
+
 }

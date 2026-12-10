@@ -1,0 +1,52 @@
+{#
+/**
+ * Booking summary and cancellation cost shown above the cancel booking
+ * confirmation buttons (BookingCancelForm).
+ */
+#}
+<div class="sr-cancel">
+  <div class="sr-cancel__policy sr-cancel__policy--{{ is_free ? 'free' : 'charge' }}">
+    <span class="sr-booking-card__label">{{ 'Cancellation charge'|t }}</span>
+    <p>{{ policy ?: 'The cancellation charge for this booking is set by the property.'|t }}</p>
+  </div>
+
+  <article class="sr-booking-card sr-cancel__card">
+    <div class="sr-booking-card__media">
+      {% if image_url %}
+        <img src="{{ image_url }}" alt="{{ property_title }}" loading="lazy">
+      {% else %}
+        <div class="sr-booking-card__placeholder" aria-hidden="true"></div>
+      {% endif %}
+    </div>
+    <div class="sr-booking-card__body">
+      <div>
+        <h4 class="sr-booking-card__title">{{ property_title }}</h4>
+        {% if location %}<p class="sr-booking-card__location">{{ location }}</p>{% endif %}
+      </div>
+      <div class="sr-booking-card__stay">
+        <div>
+          <span class="sr-booking-card__label">{{ 'Check-in'|t }}</span>
+          <span class="sr-booking-card__value">{{ check_in }}</span>
+        </div>
+        <div>
+          <span class="sr-booking-card__label">{{ 'Check-out'|t }}</span>
+          <span class="sr-booking-card__value">{{ check_out }}</span>
+        </div>
+        <div>
+          <span class="sr-booking-card__label">{{ 'Stay'|t }}</span>
+          <span class="sr-booking-card__value">{% if nights %}{{ nights }} {{ nights == 1 ? 'night'|t : 'nights'|t }}, {% endif %}{{ guests }}</span>
+        </div>
+      </div>
+      <div class="sr-booking-card__foot">
+        <div class="sr-booking-card__meta">
+          <span>{{ 'Booking ID'|t }} <strong>{{ booking_id }}</strong></span>
+        </div>
+        <div class="sr-booking-card__price">
+          <span class="sr-booking-card__label">{{ 'Total price'|t }}</span>
+          <span class="sr-booking-card__amount">{{ price }}</span>
+        </div>
+      </div>
+    </div>
+  </article>
+
+</div>

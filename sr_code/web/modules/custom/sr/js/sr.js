@@ -41,6 +41,15 @@ jQuery(document).ready(function ($) {
 function customReset() {
   document.getElementById('edit-price-min').value = '';
   document.getElementById('edit-price-max').value = '';
+  ['slider-1', 'slider-2'].forEach(function (id, i) {
+    var slider = document.getElementById(id);
+    if (slider) {
+      slider.value = i === 0 ? slider.min : slider.max;
+      slider.dispatchEvent(new Event('input'));
+    }
+  });
+  document.getElementById('edit-price-min').value = '';
+  document.getElementById('edit-price-max').value = '';
 
   var uncheck=document.getElementsByTagName('input');
   for(var i=0;i<uncheck.length;i++) {
@@ -76,90 +85,65 @@ function customReset() {
 //   flatpickrInstance2.set("showMonths", isMobile ? 1 : 2);
 // }
 
+// Price range slider in the search filter panel. Its bounds come from the
+// current results (PropertySearchForm::priceSlider()); moving it fills the
+// minimum and maximum price fields, which stay empty until then so an
+// untouched slider never filters the results.
 document.addEventListener('DOMContentLoaded', function () {
+  var sliderOne = document.getElementById('slider-1');
+  var sliderTwo = document.getElementById('slider-2');
+  if (!sliderOne || !sliderTwo) {
+    return;
+  }
+  var sliderTrack = document.querySelector('.slider-track');
+  var labelOne = document.getElementById('slider-1-value');
+  var labelTwo = document.getElementById('slider-2-value');
+  var min = parseInt(sliderOne.min, 10);
+  var max = parseInt(sliderOne.max, 10);
 
-  if(window.location.pathname === '/property/search') {
-
-  let sliderOne = document.getElementById("slider-1");
-  let sliderTwo = document.getElementById("slider-2");
-  let minGap = 500;
-  let sliderTrack = document.querySelector(".slider-track");
-  let sliderMaxValue = sliderOne.max;
-
-  // Define slideOne function
-  function slideOne() {
-    if (parseInt(sliderTwo.value) - parseInt(sliderOne.value) <= minGap) {
-      sliderOne.value = parseInt(sliderTwo.value) - minGap;
-    }
-    fillColor();
+  function percent(value) {
+    return max > min ? ((value - min) / (max - min)) * 100 : 0;
   }
 
-  // Define slideTwo function
-  function slideTwo() {
-    if (parseInt(sliderTwo.value) - parseInt(sliderOne.value) <= minGap) {
-      sliderTwo.value = parseInt(sliderOne.value) + minGap;
-    }
-    fillColor();
-  }
-
-  // Function to fill color between sliders
   function fillColor() {
-    let percent1 = (sliderOne.value / sliderMaxValue) * 100;
-    let percent2 = (sliderTwo.value / sliderMaxValue) * 100;
-    
-    // Fallback for browsers like Safari/Firefox
+    var p1 = percent(parseInt(sliderOne.value, 10));
+    var p2 = percent(parseInt(sliderTwo.value, 10));
     if (sliderTrack) {
-      sliderTrack.style.background = `linear-gradient(to right, #dadae5 ${percent1}% , #0B8D9F ${percent1}% , #0B8D9F ${percent2}%, #dadae5 ${percent2}%)`;
+      sliderTrack.style.background = 'linear-gradient(to right, #dadae5 ' + p1 + '%, #0B8D9F ' + p1 + '%, #0B8D9F ' + p2 + '%, #dadae5 ' + p2 + '%)';
     }
+    if (labelOne) { labelOne.textContent = sliderOne.value; }
+    if (labelTwo) { labelTwo.textContent = sliderTwo.value; }
   }
 
-  // Event listeners for sliders using both 'input' and 'change' events for cross-browser compatibility
-  sliderOne.addEventListener('input', function () {
-    slideOne();
-    updateMinMaxInputs();
+  function moved(event) {
+    if (parseInt(sliderTwo.value, 10) < parseInt(sliderOne.value, 10)) {
+      if (event.target === sliderOne) {
+        sliderOne.value = sliderTwo.value;
+      }
+      else {
+        sliderTwo.value = sliderOne.value;
+      }
+    }
+    fillColor();
+    jQuery('#edit-price-min').val(sliderOne.value);
+    jQuery('#edit-price-max').val(sliderTwo.value);
+  }
+
+  ['input', 'change'].forEach(function (type) {
+    sliderOne.addEventListener(type, moved);
+    sliderTwo.addEventListener(type, moved);
   });
 
-  sliderOne.addEventListener('change', function () {
-    slideOne();
-    updateMinMaxInputs();
+  // Typing in the price fields moves the slider to match.
+  jQuery('#edit-price-min, #edit-price-max').on('input', function () {
+    var low = parseInt(jQuery('#edit-price-min').val(), 10);
+    var high = parseInt(jQuery('#edit-price-max').val(), 10);
+    sliderOne.value = isNaN(low) ? min : low;
+    sliderTwo.value = isNaN(high) ? max : high;
+    fillColor();
   });
 
-  sliderTwo.addEventListener('input', function () {
-    slideTwo();
-    updateMinMaxInputs();
-  });
-
-  sliderTwo.addEventListener('change', function () {
-    slideTwo();
-    updateMinMaxInputs();
-  });
-
-  // Update min and max price inputs based on sliders
-  function updateMinMaxInputs() {
-    jQuery("#edit-price-min").val(sliderOne.value);
-    jQuery("#edit-price-max").val(sliderTwo.value);
-
-    // Store values in localStorage
-    localStorage.setItem("minValue", sliderOne.value);
-    localStorage.setItem("maxValue", sliderTwo.value);
-  }
-
-  // Load saved values from localStorage if available
-  var storedMaxValue = localStorage.getItem('maxValue');
-  var storedMinValue = localStorage.getItem('minValue');
-
-  if (storedMaxValue) {
-    sliderTwo.value = storedMaxValue;
-  }
-
-  if (storedMinValue) {
-    sliderOne.value = storedMinValue;
-  }
-
-  // Initial color fill and input update
-  updateMinMaxInputs();
-  fillColor(); // Fill the color when page loads
-  }
+  fillColor();
 });
 
 jQuery(document).ready(function () {
@@ -219,26 +203,10 @@ jQuery(document).ready(function () {
   });
 });
 
-(function (Drupal, once) {
-  Drupal.behaviors.autoSubmitPriceForm = {
-    attach: function (context) {
-      once('auto-submit-price', '#flatpickr_date_range', context).forEach(function (element) {
-
-        element.addEventListener('change', function () {
-          if (element.value.includes(' to ')) {
-            var form = element.closest('form');
-            // requestSubmit() (unlike submit()) fires the form's 'submit'
-            // event, which sr_search_loader.js listens for to show the
-            // loading overlay.
-            if (form.requestSubmit) {
-              form.requestSubmit();
-            } else {
-              form.submit();
-            }
-          }
-        });
-
-      });
-    }
-  };
-})(Drupal, once);
+// Auto-submit-on-date-selected (Drupal.behaviors.autoSubmitPriceForm) was
+// removed entirely — it fired on every form sharing the 'flatpickr_date_range'
+// id (HomeSearchForm, PropertySearchForm/listing, PriceForm/property detail,
+// BookingEditForm), submitting the instant a date range was picked before
+// the guest had finished choosing a city or clicked Search. Confirmed
+// unwanted on the homepage, the listing page, and the property detail page —
+// nothing asked to keep it, so it's gone rather than re-scoped again.

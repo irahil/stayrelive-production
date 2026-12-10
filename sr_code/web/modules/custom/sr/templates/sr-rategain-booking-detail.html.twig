@@ -1,0 +1,79 @@
+<style>
+  .sr-rg-detail .sr-rg-json { background:#f5f5f5; border:1px solid #ddd; border-radius:4px; padding:1rem; overflow-x:auto; font-size:.85em; }
+  .sr-rg-detail details { margin-bottom:1rem; }
+  .sr-rg-detail summary { cursor:pointer; font-weight:600; }
+  .sr-rg-detail table.views-table th { text-align:left; background:#f5f5f5; }
+  .sr-rg-detail table.views-table th, .sr-rg-detail table.views-table td { padding:.5rem .75rem; border:1px solid #ddd; }
+</style>
+<div class="layout-container sr-rg-detail">
+
+  <p><a href="/admin/sr/rategain-bookings">&larr; Back to RateGain Bookings</a></p>
+
+  <h2>Booking #{{ booking.id }}</h2>
+
+  <table class="views-table" style="width:100%;margin-bottom:1.5rem;">
+    <tbody>
+      <tr><th style="width:220px;">Guest</th><td>{{ booking.guest_name }} — {{ booking.guest_email }} — {{ booking.guest_phone }}</td></tr>
+      <tr><th>Property</th><td>{{ booking.property_title }}</td></tr>
+      <tr><th>Dates</th><td>{{ booking.from_date|date('d M Y') }} – {{ booking.to_date|date('d M Y') }}</td></tr>
+      <tr><th>Price</th><td>{{ booking.price }}</td></tr>
+      <tr><th>Booking Status</th><td>{{ booking.status|replace({'_': ' '})|capitalize }}</td></tr>
+      {% if booking.created %}
+      <tr><th>Booking Created</th><td>{{ booking.created|date('d M Y H:i') }}</td></tr>
+      {% endif %}
+      {% if demand_booking_id %}
+      <tr><th>Demand Booking ID</th><td><code>{{ demand_booking_id }}</code></td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+
+  {% if booking.status not in ['canceled_booking', 'refunded'] %}
+    <p><a href="/property/booking/cancel/{{ booking.id }}" class="use-ajax button button--danger" data-dialog-type="modal" data-dialog-options='{"width":760,"title":"Cancel booking"}'>Cancel Booking</a></p>
+  {% endif %}
+
+  <h3>1. PreCheckReservation (availability/rate check)</h3>
+  {% if precheck %}
+    <details open>
+      <summary>Response</summary>
+      <pre class="sr-rg-json">{{ precheck|json_encode(constant('JSON_PRETTY_PRINT')) }}</pre>
+    </details>
+  {% else %}
+    <p class="messages messages--warning">No precheck data recorded for this booking.</p>
+  {% endif %}
+
+  <h3>2. CommitReservation (booking confirmed with RateGain)</h3>
+  {% if commit_response %}
+    <details open>
+      <summary>Request sent</summary>
+      <pre class="sr-rg-json">{{ commit_request|json_encode(constant('JSON_PRETTY_PRINT')) }}</pre>
+    </details>
+    <details open>
+      <summary>Response received</summary>
+      <pre class="sr-rg-json">{{ commit_response|json_encode(constant('JSON_PRETTY_PRINT')) }}</pre>
+    </details>
+  {% else %}
+    <p class="messages messages--warning">This booking was never committed with RateGain — no confirmation number/reservation ID exists for it.</p>
+  {% endif %}
+
+  <h3>3. CancelReservation</h3>
+  {% if cancel %}
+    <p>
+      Cancelled via <strong>{{ cancel.triggered_by == 'cron_auto_cancel' ? 'automated cron (unpaid, past payment-due threshold)' : 'manual admin action' }}</strong>
+      {% if cancel.timestamp %} on {{ cancel.timestamp|date('d M Y H:i') }}{% endif %}.
+    </p>
+    {% if cancel.success %}
+      <p class="messages messages--status">RateGain confirmed the cancellation.</p>
+      <details open>
+        <summary>Response</summary>
+        <pre class="sr-rg-json">{{ cancel.response|json_encode(constant('JSON_PRETTY_PRINT')) }}</pre>
+      </details>
+    {% else %}
+      <p class="messages messages--error">RateGain CancelReservation failed: {{ cancel.error }} — may need manual release on RateGain's side.</p>
+    {% endif %}
+  {% elseif booking.status == 'canceled_booking' %}
+    <p class="messages messages--warning">This booking is cancelled locally, but no RateGain cancellation call was made or logged — either it was cancelled before ever being committed with RateGain (see section 2 above), or it predates cancellation logging.</p>
+  {% else %}
+    <p>Not applicable — this booking has not been cancelled.</p>
+  {% endif %}
+
+</div>

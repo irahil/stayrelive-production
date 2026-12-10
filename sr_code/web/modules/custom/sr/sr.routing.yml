@@ -25,11 +25,13 @@ sr.booking:
   options:
     no_cache: 'TRUE'
 sr.booking.confirmation:
-  path: 'property/booking/confirmation'
+  path: 'property/booking/confirmation/{booking_id}'
   defaults:
     _controller: '\Drupal\sr\Controller\SrController::BookingConfirmation'
+    _title: 'Booking Confirmed'
   requirements:
-    _permission: 'access content'
+    _custom_access: '\Drupal\sr\Controller\SrController::bookingConfirmationAccess'
+    booking_id: \d+
   options:
     no_cache: 'TRUE'
 sr.booking.search:
@@ -39,6 +41,16 @@ sr.booking.search:
     _title: 'Booking Search'
   requirements:
     _role: 'authenticated'
+  options:
+    no_cache: 'TRUE'
+sr.booking.cancel:
+  path: 'property/booking/cancel/{booking_id}'
+  defaults:
+    _form:  '\Drupal\sr\Form\BookingCancelForm'
+    _title: 'Cancel Booking'
+  requirements:
+    _custom_access: '\Drupal\sr\Form\BookingCancelForm::access'
+    booking_id: \d+
   options:
     no_cache: 'TRUE'
 sr.booking.edit:
@@ -73,6 +85,37 @@ sr.rategain_settings:
   defaults:
     _form: '\Drupal\sr\Form\RateGainSettingsForm'
     _title: 'RateGain Settings'
+  requirements:
+    _role: 'administrator'
+  options:
+    _admin_route: TRUE
+
+sr.rategain_bookings:
+  path: '/admin/sr/rategain-bookings'
+  defaults:
+    _controller: '\Drupal\sr\Controller\RategainBookingsController::rategainBookingsDashboard'
+    _title: 'RateGain Bookings'
+  requirements:
+    _role: 'administrator'
+  options:
+    _admin_route: TRUE
+
+sr.rategain_bookings.detail:
+  path: '/admin/sr/rategain-bookings/{booking_id}'
+  defaults:
+    _controller: '\Drupal\sr\Controller\RategainBookingsController::bookingDetail'
+    _title: 'RateGain Booking Detail'
+  requirements:
+    _role: 'administrator'
+    booking_id: \d+
+  options:
+    _admin_route: TRUE
+
+sr.rategain_bookings.export:
+  path: '/admin/sr/rategain-bookings/export'
+  defaults:
+    _controller: '\Drupal\sr\Controller\RategainBookingsController::exportCsv'
+    _title: 'Export RateGain Bookings'
   requirements:
     _role: 'administrator'
   options:
@@ -163,3 +206,51 @@ sr.property_details:
     _permission: 'access content'
   options:
     no_cache: 'TRUE'
+sr.long_stay_questionnaire:
+  path: '/long-stay-questionnaire'
+  defaults:
+    _controller: '\Drupal\sr\Controller\QuestionnaireController::longStay'
+    _title: 'Long Stay Questionnaire'
+  requirements:
+    _access: 'TRUE'
+
+sr.long_stay_questionnaire.submit:
+  path: '/long-stay-questionnaire/submit'
+  defaults:
+    _controller: '\Drupal\sr\Controller\QuestionnaireController::submit'
+  methods: [POST]
+  requirements:
+    _access: 'TRUE'
+  options:
+    no_cache: 'TRUE'
+
+sr.long_stay_enquiries:
+  path: '/admin/sr/long-stay-enquiries'
+  defaults:
+    _controller: '\Drupal\sr\Controller\QuestionnaireController::adminList'
+    _title: 'Long Stay Enquiries'
+  requirements:
+    _role: 'administrator'
+  options:
+    _admin_route: TRUE
+
+sr.long_stay_enquiries.export:
+  path: '/admin/sr/long-stay-enquiries/export'
+  defaults:
+    _controller: '\Drupal\sr\Controller\QuestionnaireController::adminExport'
+    _title: 'Export Long Stay Enquiries'
+  requirements:
+    _role: 'administrator'
+  options:
+    _admin_route: TRUE
+
+sr.long_stay_enquiries.detail:
+  path: '/admin/sr/long-stay-enquiries/{enquiry_id}'
+  defaults:
+    _controller: '\Drupal\sr\Controller\QuestionnaireController::adminDetail'
+    _title: 'Long Stay Enquiry'
+  requirements:
+    _role: 'administrator'
+    enquiry_id: \d+
+  options:
+    _admin_route: TRUE

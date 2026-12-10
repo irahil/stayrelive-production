@@ -1,0 +1,169 @@
+<?php
+
+/**
+ * @file
+ * Install, update and schema hooks for the sr module.
+ */
+
+/**
+ * Implements hook_schema().
+ */
+function sr_schema() {
+  $schema['sr_long_stay_enquiry'] = [
+    'description' => 'Corporate housing long-stay questionnaire submissions.',
+    'fields' => [
+      'id' => ['type' => 'serial', 'unsigned' => TRUE, 'not null' => TRUE],
+      'created' => ['type' => 'int', 'not null' => TRUE, 'default' => 0],
+      'company_name' => ['type' => 'varchar', 'length' => 255, 'not null' => TRUE, 'default' => ''],
+      'enquirer_name' => ['type' => 'varchar', 'length' => 255, 'not null' => TRUE, 'default' => ''],
+      'email' => ['type' => 'varchar', 'length' => 255, 'not null' => TRUE, 'default' => ''],
+      'phone' => ['type' => 'varchar', 'length' => 32, 'not null' => TRUE, 'default' => ''],
+      'area_city' => ['type' => 'varchar', 'length' => 255, 'not null' => TRUE, 'default' => ''],
+      'move_in_date' => ['type' => 'varchar', 'length' => 10, 'not null' => TRUE, 'default' => ''],
+      'answers' => ['type' => 'text', 'size' => 'big', 'not null' => FALSE, 'description' => 'JSON of every submitted answer.'],
+      'ip' => ['type' => 'varchar', 'length' => 64, 'not null' => TRUE, 'default' => ''],
+      'team_mail_status' => ['type' => 'varchar', 'length' => 16, 'not null' => TRUE, 'default' => 'pending', 'description' => 'pending, sent or failed: notification to book@stayrelive.com.'],
+      'team_mail_sent' => ['type' => 'int', 'not null' => TRUE, 'default' => 0],
+      'customer_mail_status' => ['type' => 'varchar', 'length' => 16, 'not null' => TRUE, 'default' => 'pending', 'description' => 'pending, sent or failed: confirmation to the enquirer.'],
+      'customer_mail_sent' => ['type' => 'int', 'not null' => TRUE, 'default' => 0],
+    ],
+    'primary key' => ['id'],
+    'indexes' => [
+      'created' => ['created'],
+      'email' => ['email'],
+    ],
+  ];
+  return $schema;
+}
+
+/**
+ * Creates the long-stay questionnaire submissions table.
+ */
+function sr_update_10001() {
+  $schema = \Drupal::database()->schema();
+  if (!$schema->tableExists('sr_long_stay_enquiry')) {
+    $schema->createTable('sr_long_stay_enquiry', sr_schema()['sr_long_stay_enquiry']);
+  }
+}
+
+/**
+ * Adds the agent sign-up fields and orders the registration form.
+ *
+ * Creates each field only when it is missing, so this is safe on a site
+ * that already has some of them.
+ */
+function sr_update_10002() {
+  $fields = [
+    'field_designation' => [
+      'type' => 'list_string',
+      'label' => 'Designation',
+      'storage_settings' => ['allowed_values' => [
+        'owner' => 'Owner',
+        'manager' => 'Manager',
+        'agent' => 'Agent',
+        'other' => 'Other',
+      ]],
+      'widget' => ['type' => 'options_select'],
+    ],
+    'field_agency_city' => [
+      'type' => 'string',
+      'label' => 'Agency city',
+      'storage_settings' => ['max_length' => 255],
+      'widget' => ['type' => 'string_textfield', 'settings' => ['size' => 60, 'placeholder' => '']],
+    ],
+    'field_agency_address' => [
+      'type' => 'string_long',
+      'label' => 'Agency address',
+      'widget' => ['type' => 'string_textarea', 'settings' => ['rows' => 2, 'placeholder' => '']],
+    ],
+    'field_iata_accredited' => [
+      'type' => 'boolean',
+      'label' => 'My agency is IATA-accredited',
+      'field_settings' => ['on_label' => 'Yes', 'off_label' => 'No'],
+      'widget' => ['type' => 'boolean_checkbox', 'settings' => ['display_label' => TRUE]],
+    ],
+    'field_iata_number' => [
+      'type' => 'string',
+      'label' => 'IATA number',
+      'storage_settings' => ['max_length' => 32],
+      'widget' => ['type' => 'string_textfield', 'settings' => ['size' => 60, 'placeholder' => '']],
+    ],
+    'field_trade_license' => [
+      'type' => 'string',
+      'label' => 'Trade licence or certificate of incorporation number',
+      'storage_settings' => ['max_length' => 64],
+      'widget' => ['type' => 'string_textfield', 'settings' => ['size' => 60, 'placeholder' => '']],
+    ],
+  ];
+
+  foreach ($fields as $name => $def) {
+    if (!\Drupal\field\Entity\FieldStorageConfig::loadByName('user', $name)) {
+      \Drupal\field\Entity\FieldStorageConfig::create([
+        'field_name' => $name,
+        'entity_type' => 'user',
+        'type' => $def['type'],
+        'cardinality' => 1,
+        'settings' => $def['storage_settings'] ?? [],
+      ])->save();
+    }
+    if (!\Drupal\field\Entity\FieldConfig::loadByName('user', 'user', $name)) {
+      \Drupal\field\Entity\FieldConfig::create([
+        'field_name' => $name,
+        'entity_type' => 'user',
+        'bundle' => 'user',
+        'label' => $def['label'],
+        'required' => FALSE,
+        'settings' => $def['field_settings'] ?? [],
+      ])->save();
+    }
+  }
+
+  // Agency country uses the existing country field.
+  $weights = [
+    'account' => 0,
+    'field_first_name' => 1,
+    'field_last_name' => 2,
+    'field_phone_code' => 3,
+    'field_phone_number' => 4,
+    'field_designation' => 5,
+    'field_is_agent' => 6,
+    'field_agency_name' => 7,
+    'field_branch_name' => 8,
+    'field_country' => 9,
+    'field_agency_city' => 10,
+    'field_agency_address' => 11,
+    'field_agent_email_address' => 12,
+    'field_agent_contact_number' => 13,
+    'field_iata_accredited' => 14,
+    'field_iata_number' => 15,
+    'field_trade_license' => 16,
+    'field_iata_status' => 17,
+  ];
+  $display = \Drupal::service('entity_display.repository')->getFormDisplay('user', 'user', 'default');
+  foreach ($weights as $name => $weight) {
+    $component = $display->getComponent($name);
+    if ($component) {
+      $component['weight'] = $weight;
+    }
+    elseif (isset($fields[$name])) {
+      $component = $fields[$name]['widget'] + ['weight' => $weight, 'region' => 'content'];
+    }
+    elseif ($name === 'field_country') {
+      $component = ['type' => 'options_select', 'weight' => $weight, 'region' => 'content'];
+    }
+    else {
+      continue;
+    }
+    $display->setComponent($name, $component);
+  }
+  $display->save();
+
+  $field = \Drupal\field\Entity\FieldConfig::loadByName('user', 'user', 'field_country');
+  if ($field) {
+    $field->setLabel('Agency country')->save();
+  }
+  $field = \Drupal\field\Entity\FieldConfig::loadByName('user', 'user', 'field_agency_name');
+  if ($field) {
+    $field->setLabel('Agency legal name')->save();
+  }
+}

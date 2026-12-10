@@ -1,9 +1,27 @@
 sr_lib:
-  version: VERSION
+  version: 1.14
+  css:
+    theme:
+      css/sr_search_filters.css: {}
   js:
     js/sr.js: {}
   dependencies:
     - core/jquery
+    - core/drupal
+    - core/once
+sr_booking_terms_modal:
+  version: VERSION
+  js:
+    js/sr_booking_terms_modal.js: {}
+  dependencies:
+    - core/jquery
+    - core/drupal
+    - core/once
+sr_booking_form:
+  version: 1.1
+  js:
+    js/sr_booking_form.js: {}
+  dependencies:
     - core/drupal
     - core/once
 sr_autocomplete_lib:
@@ -17,7 +35,7 @@ sr_autocomplete_lib:
     - core/jquery
     - core/drupal
 sr_search_loader:
-  version: VERSION
+  version: 1.1
   css:
     theme:
       css/sr_search_loader.css: {}
@@ -43,9 +61,37 @@ sr_gmap_lib_single:
     - core/jquery
     - core/drupal
 sr_occupants:
-  version: VERSION
+  version: 1.4
   js:
     js/sr_occupants.js: {}
   dependencies:
     - core/jquery
     - core/drupal
+sr_customer_bookings:
+  version: 1.16
+  css:
+    theme:
+      css/sr_customer_bookings.css: {}
+  js:
+    js/sr_customer_bookings.js: {}
+  dependencies:
+    - core/drupal
+    - core/once
+
+sr_long_stay_questionnaire:
+  version: 1.14
+  css:
+    theme:
+      css/sr_long_stay_questionnaire.css: {}
+  js:
+    js/sr_long_stay_questionnaire.js: {}
+  dependencies:
+    - core/drupal
+    - core/once
+sr_agent_signup:
+  version: 1.0
+  js:
+    js/sr_agent_signup.js: {}
+  dependencies:
+    - core/drupal
+    - core/once

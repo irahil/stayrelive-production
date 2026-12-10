@@ -128,18 +128,18 @@ function sr_paytabs_cron() {
 /**
  * Auto-cancels unpaid RateGain bookings, and marks reminders due.
  *
- * RateGain bookings made more than
- * Drupal\sr\Form\BookingForm::RATEGAIN_PAYMENT_DUE_THRESHOLD_DAYS days before
- * arrival are saved with field_status = 'reserved_unpaid' instead of being
- * forced to pay immediately (see BookingForm::submitForm()). This sweep:
- *  - flags bookings for a payment reminder once arrival is within
- *    REMINDER_LEAD_DAYS of the cutoff.
- *  - auto-cancels any still-unpaid booking once arrival reaches the cutoff.
+ * RateGain rates whose free cancellation ends more than
+ * Drupal\sr\Form\BookingForm::RATEGAIN_RESERVE_MIN_LEAD_DAYS away are saved
+ * with field_status = 'reserved_unpaid' instead of being forced to pay
+ * immediately (see BookingForm::submitForm()). This sweep, against the
+ * booking's payment due time (Rategain::unpaidReservationDueTime(), which is
+ * RATEGAIN_UNPAID_CANCEL_LEAD_DAYS before free cancellation ends):
+ *  - sends a payment reminder once the due time is within
+ *    $reminder_lead_days.
+ *  - auto-cancels any still-unpaid booking once the due time has passed.
  */
 function _sr_paytabs_process_rategain_deferred_bookings() {
-  $cancel_threshold_days   = \Drupal\sr\Form\BookingForm::RATEGAIN_PAYMENT_DUE_THRESHOLD_DAYS;
-  $reminder_lead_days      = 3;
-  $reminder_threshold_days = $cancel_threshold_days + $reminder_lead_days;
+  $reminder_lead_days = 3;
 
   $storage = \Drupal::entityTypeManager()->getStorage('booking');
   $ids = $storage->getQuery()
@@ -151,36 +151,40 @@ function _sr_paytabs_process_rategain_deferred_bookings() {
     return;
   }
 
-  $today = strtotime('today');
+  $now = \Drupal::time()->getRequestTime();
   $state = \Drupal::state();
 
   foreach ($storage->loadMultiple($ids) as $booking) {
-    $from_date = $booking->get('field_from_date')->value;
-    if (empty($from_date)) {
+    $due_ts = \Drupal\sr\Rategain::unpaidReservationDueTime($booking);
+    if ($due_ts === null) {
       continue;
     }
 
-    $days_to_arrival = (int) floor((strtotime($from_date) - $today) / 86400);
+    if ($now >= $due_ts) {
+      // Releases the room with RateGain (if one was ever actually held —
+      // pay-now bookings that never reached commitReservation() have
+      // nothing to release) and logs the attempt on field_extra either way.
+      // force_cancel_on_failure: TRUE — this is stopping an unpaid
+      // reservation's payment-due countdown; it can't leave the local
+      // booking dangling just because RateGain's release call failed, so it
+      // cancels locally regardless and logs the failure for manual
+      // follow-up instead.
+      \Drupal::service('sr.services')->cancelRategainBooking($booking, 'cron_auto_cancel', TRUE);
 
-    if ($days_to_arrival <= $cancel_threshold_days) {
-      $booking->set('field_status', 'canceled_booking');
-      $booking->save();
-
-      \Drupal::service('sr.services')->emailBooking($booking->id());
-      \Drupal::logger('sr_paytabs')->notice('Cron auto-cancelled unpaid RateGain booking @id — arrival in @days day(s), no payment received.', [
+      \Drupal::logger('sr_paytabs')->notice('Cron auto-cancelled unpaid RateGain booking @id — payment was due @due, none received.', [
         '@id'   => $booking->id(),
-        '@days' => $days_to_arrival,
+        '@due'  => date('Y-m-d H:i', $due_ts),
       ]);
       continue;
     }
 
-    if ($days_to_arrival <= $reminder_threshold_days) {
+    if ($now >= $due_ts - $reminder_lead_days * 86400) {
       $state_key = 'sr_paytabs.reminder_sent.' . $booking->id();
       if (!$state->get($state_key, FALSE)) {
         \Drupal::service('sr.services')->emailBookingReminder($booking->id());
-        \Drupal::logger('sr_paytabs')->notice('Cron: RateGain booking @id needs a payment reminder — arrival in @days day(s).', [
+        \Drupal::logger('sr_paytabs')->notice('Cron: RateGain booking @id needs a payment reminder — payment due @due.', [
           '@id'   => $booking->id(),
-          '@days' => $days_to_arrival,
+          '@due'  => date('Y-m-d H:i', $due_ts),
         ]);
         $state->set($state_key, TRUE);
       }

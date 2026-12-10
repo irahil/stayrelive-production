@@ -4,3 +4,5 @@ description: 'Inventory Management.'
 core_version_requirement: ^9 || ^10
 package: Custom
 
+dependencies:
+  - property_process:property_process
